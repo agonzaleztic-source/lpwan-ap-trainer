@@ -4,3 +4,15 @@ dist
 *.local
 .vscode/*
 !.vscode/extensions.json
+
+# Flujo Codex + Claude
+.env
+.env.*
+!.env.example
+node_modules/
+__pycache__/
+.venv/
+
+
+*.log
+.claude/settings.local.json
