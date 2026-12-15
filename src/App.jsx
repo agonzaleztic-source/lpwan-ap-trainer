@@ -10,6 +10,7 @@ import {
   watchState, archiveRun, hasProgress, studiedLessons, readProgressFile, cardTransition,
   scheduleCard, deckStatus, cardState, humanDelay, recordAnswer, BOXES,
 } from "./lib/store.js";
+import { newAttempt, loadAttempt, saveAttempt } from "./lib/attempt.js";
 import { quizKeyAction } from "./lib/keys.js";
 import { secondsLeft, sustainedReadiness, summarize, scoreBand, BAND_COLOR, PASS_MARK } from "./lib/result.js";
 import { LangProvider, useLang } from "./i18n/lang.jsx";
@@ -180,7 +181,7 @@ function Theory({ studied, markStudied, record }) {
         <div className="lw-check">
           <h3 style={{ fontSize: 17, marginBottom: 18 }}>{t.theory.check}</h3>
           {lesson.checks.map((c, k) => (
-            <Check key={`${lesson.id}-${k}-${lang}`} c={localizeCheck(lesson.id, k, c, lang)} i={k}
+            <Check key={`${lesson.id}-${k}`} c={localizeCheck(lesson.id, k, c, lang)} i={k}
               onAnswer={(ok) => record(lesson.dom, ok)} />
           ))}
         </div>
@@ -498,27 +499,36 @@ function Flashcards({ cards, onGrade }) {
    TEST
    ============================================================ */
 const MOCK_LEN = 100; // el examen real: 100 preguntas en 90 minutos
+const BANK = new Map(QUESTIONS.map((q) => [q.id, q]));
+
+const NONE = [];
 
 function Quiz({ record, failed, onAnswer, onRun }) {
   const { lang, t } = useLang();
-  const [phase, setPhase] = useState("setup");
   const [doms, setDoms] = useState(DOMAINS.map((d) => d.id));
   const [len, setLen] = useState(15);
-  const [mock, setMock] = useState(false);
-  const [set, setSet] = useState([]);
-  const [i, setI] = useState(0);
-  const [pick, setPick] = useState(null);
-  const [log, setLog] = useState([]);
-  const [left, setLeft] = useState(0);
-  const end = useRef(0);
-  const saved = useRef(false);
+  // null mientras se elige el test. Ver lib/attempt.js.
+  const [attempt, setAttempt] = useState(() => loadAttempt(BANK));
+  const { phase, mock, items, answers, picked, end } = attempt ?? { phase: "setup", items: NONE, answers: NONE };
+  const [left, setLeft] = useState(() => secondsLeft(end ?? 0));
+
+  /* Se traduce y después se baraja con la semilla de cada pregunta: al
+     cambiar de idioma las opciones conservan su posición. */
+  const set = useMemo(
+    () => items.map(({ id, seed }) => shuffleOptions(localizeQuestion(BANK.get(id), lang), seed)),
+    [items, lang],
+  );
+  const log = useMemo(() => answers.map((idx, k) => ({ q: set[k], idx })), [answers, set]);
+  const i = picked ? answers.length - 1 : answers.length;
+  const pick = picked ? answers[i] : null;
+  const finish = useCallback(() => setAttempt((a) => a && { ...a, phase: "done", picked: false }), []);
 
   useEffect(() => {
     if (phase !== "run" || !mock) return;
     const tick = () => {
-      const remaining = secondsLeft(end.current);
+      const remaining = secondsLeft(end);
       setLeft(remaining);
-      if (!remaining) setPhase("done");
+      if (!remaining) finish();
     };
     const timer = setInterval(tick, 1000);
     document.addEventListener("visibilitychange", tick);
@@ -526,16 +536,24 @@ function Quiz({ record, failed, onAnswer, onRun }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [phase, mock]);
+  }, [phase, mock, end, finish]);
 
+  /* Al terminar se archiva una sola vez. La marca se guarda a la vez que el
+     intento, para que volver a esta sección no lo archive de nuevo. */
+  const archived = useRef(null);
   useEffect(() => {
-    if (phase !== "done" || saved.current) return;
+    if (phase !== "done" || attempt.saved || archived.current === items) {
+      saveAttempt(attempt);
+      return;
+    }
+    archived.current = items;
     const missing = mock ? set.slice(log.length) : [];
     const r = summarize(log, missing);
-    if (!r.n) return;
-    saved.current = true;
-    onRun({ score: r.score, n: r.n, mock }, missing);
-  }, [phase, log, mock, set, onRun]);
+    const next = { ...attempt, saved: true };
+    saveAttempt(next);
+    setAttempt(next);
+    if (r.n) onRun({ score: r.score, n: r.n, mock }, missing);
+  }, [attempt, phase, items, log, mock, set, onRun]);
 
   const toggle = (id) =>
     setDoms((d) => (d.includes(id) ? (d.length > 1 ? d.filter((x) => x !== id) : d) : [...d, id]));
@@ -559,31 +577,26 @@ function Quiz({ record, failed, onAnswer, onRun }) {
   const start = (mode) => {
     const chosen = buildSet(mode);
     const isMock = mode === "mock";
-    // Primero se traduce (las opciones mantienen el orden, así que `a` sigue
-    // valiendo) y después se barajan las opciones en cada intento: la
-    // posición de la correcta no debe ser una pista aprendible.
-    setSet(chosen.map((q) => shuffleOptions(localizeQuestion(q, lang), randSeed())));
-    setMock(isMock);
-    const duration = isMock ? 54 * chosen.length : 0;
-    end.current = Date.now() + duration * 1000;
-    setLeft(duration);
-    setI(0); setPick(null); setLog([]); saved.current = false; setPhase("run");
+    // Las opciones se barajan en cada intento: la posición de la correcta no
+    // debe ser una pista aprendible.
+    const next = newAttempt(chosen.map((q) => ({ id: q.id, seed: randSeed() })), isMock);
+    setLeft(secondsLeft(next.end));
+    setAttempt(next);
   };
 
   const answer = (idx) => {
     if (pick !== null) return;
-    if (mock && !secondsLeft(end.current)) return setPhase("done");
+    if (mock && !secondsLeft(end)) return finish();
     const q = set[i];
     const ok = idx === q.a;
-    setPick(idx);
     record(q.dom, ok);
     onAnswer(q.id, ok);
-    setLog((l) => [...l, { q, idx }]);
+    setAttempt({ ...attempt, answers: [...answers, idx], picked: true });
   };
   const advance = () => {
-    setPick(null);
-    if (i + 1 >= set.length) setPhase("done"); else setI(i + 1);
+    if (i + 1 >= set.length) finish(); else setAttempt({ ...attempt, picked: false });
   };
+  const quit = () => { if (window.confirm(t.quiz.quitConfirm)) setAttempt(null); };
 
   /* Atajos de teclado durante el test (lógica en lib/keys.js): 1-4 o A-D
      responden y Enter pasa a la siguiente. El manejador se registra una vez
@@ -704,6 +717,7 @@ function Quiz({ record, failed, onAnswer, onRun }) {
             </button>
           </div>
         )}
+        <button className="lw-btn ghost" style={{ marginTop: 26 }} onClick={quit}>{t.quiz.quit}</button>
       </div>
     );
   }
@@ -774,7 +788,7 @@ function Quiz({ record, failed, onAnswer, onRun }) {
         </>
       )}
       <div className="lw-no-print" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <button className="lw-btn primary" onClick={() => setPhase("setup")}>{t.quiz.again}</button>
+        <button className="lw-btn primary" onClick={() => setAttempt(null)}>{t.quiz.again}</button>
         <button className="lw-btn" onClick={() => window.print()}>{t.quiz.print}</button>
       </div>
     </div>
@@ -941,7 +955,7 @@ function LangSwitch() {
 }
 
 function Shell() {
-  const { lang, t } = useLang();
+  const { t } = useLang();
   const [tab, setTab] = useState("panel");
   /* El progreso se lee del almacenamiento del dispositivo en el primer render
      y se reescribe en cada cambio. Si el navegador no deja guardar (modo
@@ -989,6 +1003,7 @@ function Shell() {
 
   const reset = useCallback(() => {
     setPersists(clearState());
+    saveAttempt(null);
     external.current = emptyState(DOM_IDS);
     setState(external.current);
   }, []);
@@ -1046,9 +1061,7 @@ function Shell() {
         </div>
       </nav>
 
-      {/* La clave por idioma remonta la pestaña al cambiar de idioma, para que
-          un test o una lección abiertos no se queden a medias en dos idiomas. */}
-      <main className="lw-wrap" style={{ paddingTop: 28 }} key={lang}>
+      <main className="lw-wrap" style={{ paddingTop: 28 }}>
         {tab === "panel" && (
           <Dashboard stats={stats} studied={studied} cards={cards} failed={failed}
             runs={runs} persists={persists} onReset={reset} onExport={doExport} onImport={doImport} go={setTab} />
