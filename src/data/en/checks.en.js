@@ -29,9 +29,9 @@ export const CHECKS_EN = {
         "Encrypt the header",
         "Synchronize Class B beacons",
         "Indicate the spreading factor",
-        "Distinguish public LoRaWAN network traffic and discard the rest early",
+        "Filter frames by sync word at SF7–SF12",
       ],
-      exp: "It is an efficiency filter sent in the clear. It provides no cryptographic protection whatsoever.",
+      exp: "The filter is sent in clear text. RP002-1.0.5 uses 0x34 for SF7–SF12 and 0x12 for SF5–SF6, including on private networks.",
     },
   ],
   phy2: [
@@ -49,7 +49,7 @@ export const CHECKS_EN = {
       q: "LDRO is enabled when:",
       opts: [
         "The coding rate is 4/8",
-        "SF11 or SF12 is used with 125 kHz bandwidth",
+        "Using SF11 or SF12 at 125 kHz, or SF12 at 250 kHz",
         "The payload exceeds 51 bytes",
         "The end-device enters Class B",
       ],
@@ -78,7 +78,7 @@ export const CHECKS_EN = {
       exp: "PL is the number of bytes of the physical frame. On top of the application payload you must add MHDR, FHDR, FPort and MIC: at least 13 bytes.",
     },
     {
-      q: "With a time on air of 2 s and a 1% duty cycle, how long must you wait before transmitting again in that sub-band?",
+      q: "With uniform spacing, 2 s airtime and 1% duty cycle, how long is the wait in that sub-band?",
       opts: [
         "20 s",
         "100 s",
@@ -88,7 +88,7 @@ export const CHECKS_EN = {
       exp: "The wait is ToA · (100/dc − 1) = 2 · 99 = 198 s. That is, at most about 18 messages per hour.",
     },
     {
-      q: "Why is downlink the scarcest resource in a LoRaWAN cell?",
+      q: "In a half-duplex cell with duty cycle limits and many ACKs, why can downlink capacity run short?",
       opts: [
         "Because end-devices cannot receive",
         "Because the gateway is half-duplex and subject to its own duty cycle",
@@ -164,19 +164,19 @@ export const CHECKS_EN = {
   ],
   arq3: [
     {
-      q: "Which identifier changes in every OTAA join procedure?",
+      q: "Which address does the network assign during OTAA that can change between sessions?",
       opts: [
         "DevEUI",
         "JoinEUI",
         "DevAddr",
         "NetID",
       ],
-      exp: "The DevAddr identifies a session, not the hardware, and the server assigns a new one in every Join-Accept along with fresh session keys.",
+      exp: "DevAddr is a session address. Its value may be reused.",
     },
     {
       q: "In passive roaming, MAC control of the session is kept by:",
       opts: [
-        "The home Network Server",
+        "The sNS, usually the hNS",
         "The visited Network Server",
         "The Join Server",
         "The visited gateway",
@@ -189,21 +189,21 @@ export const CHECKS_EN = {
         "Because it is encrypted",
         "Because it is only used in ABP",
         "Because it changes in every frame",
-        "Because it is only unique within a network and may be repeated across operators",
+        "Because it is a reusable session address and the MIC must be checked in context",
       ],
       exp: "It is 32 bits with a network prefix. The server always validates the MIC, which is what really proves authenticity.",
     },
   ],
   cls1: [
     {
-      q: "A Class A end-device receives a downlink in RX1. What does it do next?",
+      q: "A Class A node validates a frame addressed to it in RX1. What happens next?",
       opts: [
         "It opens RX2 anyway in case there is more data",
         "It switches to Class C temporarily",
         "It retransmits the uplink",
         "It does not open RX2 and turns the radio off",
       ],
-      exp: "Receiving in RX1 cancels RX2. If the server has more data queued, it signals it with the FPending bit so the end-device sends another uplink.",
+      exp: "Valid reception cancels RX2. Preamble detection alone is insufficient.",
     },
     {
       q: "In EU868, which frequency and data rate does RX2 use by default?",
@@ -248,14 +248,14 @@ export const CHECKS_EN = {
       exp: "2^(7−5) = 4 slots every 128 s, that is, one downlink opportunity approximately every 32 seconds.",
     },
     {
-      q: "A Class B end-device has gone three hours without receiving beacons. What state is it in?",
+      q: "What minimum duration of beaconless operation does Class B require?",
       opts: [
-        "Still in Class B with widened windows",
-        "It has disconnected and must repeat the join",
-        "It has switched to Class C",
-        "It has reverted to Class A",
+        "15 min",
+        "30 min",
+        "60 min",
+        "120 min",
       ],
-      exp: "Beaconless mode widens the windows for about two hours. Once that margin is exhausted, the device leaves Class B and operates as Class A.",
+      exp: "When beacons are lost, the node widens its windows to allow for drift. It must sustain this for at least 120 minutes. Switching to Class A depends on loss of synchronization.",
     },
   ],
   cls3: [
@@ -265,9 +265,9 @@ export const CHECKS_EN = {
         "It opens RXC immediately and does not open RX1",
         "It waits for the next uplink",
         "It only opens RX2",
-        "It opens RX1 at its scheduled time and then returns to continuous RXC",
+        "It opens RXC immediately, switches to RX1 and returns to RXC",
       ],
-      exp: "Class C keeps RX1. It closes RXC during transmission and during RX1, and reopens it as soon as RX1 ends.",
+      exp: "RXC opens immediately after uplink, gives way to RX1 at its scheduled time and resumes when RX1 ends.",
     },
     {
       q: "During a FUOTA campaign, a battery-powered sensor usually:",
@@ -292,14 +292,14 @@ export const CHECKS_EN = {
   ],
   sec1: [
     {
-      q: "What exactly does a Join-Request contain?",
+      q: "What is in the 18-byte Join-Request payload in 1.1?",
       opts: [
         "DevAddr, FCnt and MIC",
-        "JoinEUI, DevEUI and DevNonce, plus the MIC",
+        "JoinEUI, DevEUI and DevNonce",
         "Encrypted AppKey and DevEUI",
         "NetID, DevAddr and CFList",
       ],
-      exp: "18 bytes of payload: JoinEUI (8) + DevEUI (8) + DevNonce (2). It is sent in the clear but integrity-protected by the root key.",
+      exp: "8 + 8 + 2 = 18 B. With MHDR (1 B) and MIC (4 B), PHYPayload totals 23 B.",
     },
     {
       q: "How long is the payload of a Join-Accept that includes a CFList?",
@@ -312,14 +312,14 @@ export const CHECKS_EN = {
       exp: "12 bytes of mandatory fields plus 16 of CFList. The list conveys additional channels or a channel mask depending on the region.",
     },
     {
-      q: "A device whose non-volatile memory has been erased cannot join. The most likely cause is:",
+      q: "In 1.0.4 a node keeps its root keys but loses the join counter. The server receives and rejects the Join-Request. Why?",
       opts: [
         "It has lost the AppKey",
         "It is out of coverage",
         "Its DevNonce has been reset and the server rejects it as a repeat",
         "The JoinEUI has expired",
       ],
-      exp: "Since 1.0.3 the DevNonce is a monotonic counter. The server rejects values already used, so its record on the server must be reset too.",
+      exp: "The server rejects a reused DevNonce. In 1.0.4 and 1.1 recover the persistent sequence or securely reprovision credentials while preserving replay protection.",
     },
   ],
   sec2: [
@@ -337,21 +337,21 @@ export const CHECKS_EN = {
       q: "If the keys of an ABP device are compromised, the solution is:",
       opts: [
         "Force a new join",
-        "Physically reprogram the device with new keys",
+        "Securely reprovision with new keys",
         "Change the DevAddr on the server",
         "Rotate the Sync Word",
       ],
-      exp: "ABP has no session renewal mechanism. Without a join procedure, the only way out is to re-provision the hardware.",
+      exp: "ABP has no join. Reprovisioning can be local or remote depending on the device.",
     },
     {
       q: "A freshly activated ABP device in EU868 initially knows:",
       opts: [
         "All the network's channels, received in the Join-Accept",
-        "Only the three default channels, until it receives MAC commands",
+        "The three default channels and any additional provisioned ones",
         "The channels it scans itself",
         "None, until the first downlink",
       ],
-      exp: "Without a Join-Accept there is no CFList, so it starts with the minimum regional configuration and relies on NewChannelReq to extend it.",
+      exp: "ABP starts from the installed configuration. NewChannelReq can extend it in EU868.",
     },
   ],
   sec3: [
@@ -420,14 +420,14 @@ export const CHECKS_EN = {
   ],
   mac2: [
     {
-      q: "The FPending bit in a downlink indicates that:",
+      q: "In Class A, FPending=1 in a downlink means:",
       opts: [
         "The end-device must acknowledge the frame",
         "The server has more downlinks queued and another uplink should be sent",
         "The frame contains MAC commands",
         "The end-device is in Class B",
       ],
-      exp: "It exists only in downlink. It tells the end-device that by opening new windows it will collect the rest of the pending data.",
+      exp: "In 1.0.4, FPending signals queued data in Class A and ping slot priority in Class B. It has no meaning in Class C RXC.",
     },
     {
       q: "Why are only 16 bits of the 32-bit counter transmitted?",
@@ -440,14 +440,14 @@ export const CHECKS_EN = {
       exp: "Both ends keep the full 32 bits and the receiver infers the rollover. The complete counter is used in the MIC and in the encryption.",
     },
     {
-      q: "An end-device sends three confirmed frames in a row and receives a single ACK. What does it know?",
+      q: "A Class A node sends three distinct confirmed uplinks. How many does one ACK acknowledge?",
       opts: [
-        "That all three arrived",
-        "That only the last one arrived",
-        "That at least one arrived, without being able to tell which",
-        "That none arrived",
+        "Three",
+        "Two",
+        "One",
+        "None",
       ],
-      exp: "The ACK neither numbers nor accumulates: it confirms reception without identifying the sequence, which limits its usefulness as a reliability mechanism.",
+      exp: "An ACK confirms a single frame. In Class A, RX1/RX2 timing ties it to the uplink and in 1.1 ConfFCnt contributes to the MIC.",
     },
   ],
   mac3: [
@@ -494,17 +494,17 @@ export const CHECKS_EN = {
       exp: "The end-device only decides whether to participate by setting the ADR bit. The actual values are imposed by the server based on the SNR history.",
     },
     {
-      q: "An end-device has sent 96 uplinks without receiving any downlink. What is it doing?",
+      q: "With 1.1 ADR enabled, default parameters, reduced power and DR above minimum, what happens at 96 uplinks without a downlink?",
       opts: [
         "It has already set ADRACKReq and started the backoff by raising power",
         "Nothing special, this is normal",
         "It has reverted to Class A",
         "It has repeated the join",
       ],
-      exp: "ADR_ACK_LIMIT (64) plus ADR_ACK_DELAY (32) add up to 96. Past that threshold the end-device raises power to maximum and then starts lowering the data rate.",
+      exp: "With ADR enabled in 1.1, defaults are 64 uplinks without a downlink for ADRACKReq and 32 more to restore power if reduced. Steps depend on minimum DR, power and enabled channels.",
     },
     {
-      q: "Why is ADR discouraged on mobile devices?",
+      q: "Why can ADR based on SNR history fail on mobile devices?",
       opts: [
         "Because it consumes more battery",
         "Because the algorithm assumes stable radio conditions and reacts too late to movement",
@@ -536,7 +536,7 @@ export const CHECKS_EN = {
       exp: "0 indicates external power, 1 to 254 is the proportional scale and 255 means the device cannot measure the battery.",
     },
     {
-      q: "A device accepts the proposed data rate but rejects the channel mask of a LinkADRReq. What happens?",
+      q: "With ADR enabled the node validates DR but rejects the LinkADRReq mask. What happens?",
       opts: [
         "It applies only the data rate",
         "It applies none of the three parameters",
@@ -548,14 +548,14 @@ export const CHECKS_EN = {
   ],
   cmd3: [
     {
-      q: "An ABP device stops being accepted after a power outage. The most likely cause is:",
+      q: "After a power cut an ABP node keeps its keys and address, but the NS detects replayed frames. Why?",
       opts: [
         "It has lost its keys",
         "Its FCntUp has been reset and the server discards it as a repeat",
         "The gateway has changed",
         "The DevAddr has expired",
       ],
-      exp: "The counters must persist in non-volatile memory. After a reset, the server interprets the frames as replays.",
+      exp: "If firmware loses FCntUp, it reuses previous values. ABP counters must survive reset.",
     },
     {
       q: "Uplinks arrive fine but no downlink reaches the end-device. What would you check first?",
@@ -590,24 +590,24 @@ export const CHECKS_EN = {
       exp: "TS001 defines the protocol, which is universal. RP002 collects everything that depends on geography.",
     },
     {
-      q: "In North America there is no duty-cycle limit, but there is:",
+      q: "What does FCC FHSS require in US915 for a 20 dB bandwidth below 250 kHz?",
       opts: [
         "A maximum number of daily messages",
         "A downlink prohibition",
-        "A 400 ms dwell time and mandatory frequency hopping",
+        "Frequency hopping and a maximum total of 400 ms per frequency in 20 s",
         "A restriction to Class A",
       ],
-      exp: "The FCC limits the duration of each transmission and requires channel rotation, which in practice rules out SF12 on 125 kHz channels.",
+      exp: "In US915, FHSS with a 20 dB bandwidth below 250 kHz requires at least 50 channels and allows up to 400 ms total per frequency in 20 s. Hybrid systems and DTS have separate rules.",
     },
     {
-      q: "An ABP device in EU868 will only learn additional channels if:",
+      q: "How can an EU868 ABP node dynamically learn new channels after provisioning?",
       opts: [
         "It receives them in the Join-Accept",
         "It scans them automatically",
         "The server sends them with NewChannelReq",
         "It changes regional plan",
       ],
-      exp: "Without a join procedure there is no CFList, so the only way is the MAC command during the session.",
+      exp: "An ABP node receives no CFList in a Join-Accept. NewChannelReq can add channels during a session in EU868.",
     },
   ],
   reg2: [
@@ -619,7 +619,7 @@ export const CHECKS_EN = {
         "51 bytes",
         "242 bytes",
       ],
-      exp: "DR0, DR1 and DR2 share a maximum of 51 bytes. From DR3 it rises to 115 and from DR4 to 242.",
+      exp: "EU868 without FOpts or repeater compatibility requirements allows 51 B at DR0–DR2, 115 at DR3 and 242 at DR4–DR7. FOpts takes space and LR-FHSS (DR8–DR11) has separate limits.",
     },
     {
       q: "The 869.4 to 869.65 MHz sub-band allows:",
@@ -639,7 +639,7 @@ export const CHECKS_EN = {
         "DR3",
         "DR6",
       ],
-      exp: "DR0 is SF12 and it goes down from there: DR3 corresponds to SF9. The DR number and the SF add up to 17 in the DR0 to DR5 range.",
+      exp: "In EU868, DR + SF = 12 from DR0 to DR5. For SF9, 12 − 9 = 3.",
     },
   ],
   reg3: [
@@ -661,7 +661,7 @@ export const CHECKS_EN = {
         "Dwell time blocks the join",
         "It is missing the CFList",
       ],
-      exp: "This is the classic US915 problem. Setting the correct sub-band on the device solves most of these cases.",
+      exp: "A gateway may cover only some channels. The acquisition sequence must follow the regional plan.",
     },
     {
       q: "Which regional plan requires listening to the channel before transmitting (LBT)?",
@@ -671,19 +671,19 @@ export const CHECKS_EN = {
         "KR920",
         "IN865",
       ],
-      exp: "KR920 (Korea) requires Listen Before Talk: the device checks that the channel is free before transmitting, unlike the duty cycle of EU868 or the dwell time of US915.",
+      exp: "In KR920, Listen Before Talk means checking that the channel is free before transmission.",
     },
   ],
   ops1: [
     {
-      q: "Which provides more link margin: going from SF7 to SF12, or doubling the antenna gain?",
+      q: "What adds more margin at 125 kHz, switching from SF7 to SF12 or doubling one antenna’s linear gain?",
       opts: [
         "The antenna, always",
         "Both equally",
         "The SF change: it provides about 14 dB",
         "Neither affects the margin",
       ],
-      exp: "The 14 dB from the spreading factor change are hard to match with antennas, although they are paid for with 32 times more time on air.",
+      exp: "Doubling linear gain adds 3.01 dB versus about 14 dB in sensitivity. At SF12, Tsym grows ×32 and airtime about 24-fold for 12 application bytes on uplink without FOpts (CR 4/5).",
     },
     {
       q: "Why is raising the antenna usually preferred over increasing its gain?",
@@ -701,14 +701,14 @@ export const CHECKS_EN = {
         "The link is solid",
         "The calculation is wrong",
         "The spreading factor must be lowered",
-        "It is insufficient: 10 to 20 dB must be reserved for environmental variability",
+        "There is little headroom for propagation changes",
       ],
-      exp: "Real propagation varies with rain, vegetation and device position. Without a fade margin, the link will fail intermittently.",
+      exp: "A 10–20 dB margin is a guideline. It depends on environment and target availability.",
     },
   ],
   ops2: [
     {
-      q: "Why do end-devices at SF12 penalize cell capacity so much?",
+      q: "With 12 application bytes on uplink without FOpts (125 kHz, CR 4/5), why does SF12 reduce capacity?",
       opts: [
         "Because they use more channels",
         "Because they force a sub-band change",
@@ -728,26 +728,26 @@ export const CHECKS_EN = {
       exp: "Raising NbTrans or the spreading factor makes congestion worse. ADR and removing unnecessary acknowledgements free up channel time.",
     },
     {
-      q: "Medium access in LoRaWAN is described as:",
+      q: "How is classic random LoRaWAN access without prior channel sensing described?",
       opts: [
         "TDMA coordinated by the gateway",
         "ALOHA: random transmission without listening to the channel",
         "CSMA with carrier sensing",
         "Token ring",
       ],
-      exp: "This is what allows the end-device to sleep almost all the time, and also what makes the collision probability grow quadratically with load.",
+      exp: "In ideal pure ALOHA, Pcol = 1 − exp(−2G), where G is normalized offered load. Channel sensing mechanisms such as LBT also exist.",
     },
   ],
   ops3: [
     {
-      q: "Which component dominates the power consumption of a well-designed LoRaWAN sensor?",
+      q: "Each minute a sensor measures for 10 ms at 1 mA, transmits for 1 s at 40 mA and sleeps at 1 µA. With no other loads, what dominates consumption?",
       opts: [
         "The microcontroller in sleep",
         "The non-volatile memory",
         "Reading the sensor",
         "Radio-active time, especially transmission",
       ],
-      exp: "That is why reducing time on air through ADR and compact payloads is the measure with the greatest impact on battery life.",
+      exp: "Transmission uses 40 mA·s per minute versus 0.01 for sensing and under 0.06 for sleep.",
     },
     {
       q: "During a FUOTA campaign, the redundancy of the fragmented transport serves to:",
@@ -757,7 +757,7 @@ export const CHECKS_EN = {
         "Allow the file to be reconstructed even if fragments are lost",
         "Verify the manufacturer's signature",
       ],
-      exp: "Without redundancy, a single lost fragment would force the whole campaign to be repeated, which is unfeasible with thousands of devices.",
+      exp: "If a fragment is missing without redundancy, recovery depends on whether the missing data can be requested or retransmitted.",
     },
     {
       q: "A device with LoRaWAN Certified:",

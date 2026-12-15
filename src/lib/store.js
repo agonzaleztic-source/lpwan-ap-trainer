@@ -47,7 +47,7 @@ const isPlain = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 const SEGURA = (k) => k !== "__proto__" && k !== "constructor" && k !== "prototype";
 
 const count = (x) =>
-  typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0;
+  typeof x === "number" && x <= Number.MAX_SAFE_INTEGER && x >= 0 ? Math.floor(x) : 0;
 
 function cleanStats(base, saved) {
   const out = { ...base };
@@ -55,10 +55,14 @@ function cleanStats(base, saved) {
   // Solo dominios que existen hoy: los que se hayan retirado del temario caen.
   for (const d of Object.keys(base)) {
     const s = saved[d];
-    if (isPlain(s)) out[d] = { seen: count(s.seen), right: count(s.right) };
+    if (isPlain(s)) out[d] = { seen: count(s.seen), right: Math.min(count(s.right), count(s.seen)) };
   }
   return out;
 }
+
+const RENAMED = new Map([
+  ["DevNonce ≥ 1.0.3", "DevNonce (1.0.4 y 1.1)"],
+]);
 
 function cleanCards(saved) {
   const out = {};
@@ -66,8 +70,8 @@ function cleanCards(saved) {
   for (const [front, c] of Object.entries(saved)) {
     if (!SEGURA(front) || !isPlain(c)) continue;
     const box = Math.min(count(c.box), BOXES);
-    const due = typeof c.due === "number" && Number.isFinite(c.due) ? c.due : 0;
-    out[front] = { box, due };
+    const key = RENAMED.get(front) ?? front;
+    if (key === front || !out[key]) out[key] = { box, due: count(c.due) };
   }
   return out;
 }
@@ -86,11 +90,11 @@ function cleanFailed(saved) {
 function cleanRuns(saved) {
   if (!Array.isArray(saved)) return [];
   return saved
-    .filter(isPlain)
+    .filter((r) => isPlain(r) && count(r.n) > 0)
     .slice(-RUNS_KEPT)
     .map((r) => ({
       at: count(r.at),
-      score: count(r.score),
+      score: Math.min(100, count(r.score)),
       n: count(r.n),
       mock: r.mock === true,
     }));
@@ -108,7 +112,7 @@ function sanitizeState(doms, saved) {
     // Si el temario gana dominios nuevos, los que falten arrancan a cero.
     stats: cleanStats(base.stats, saved.stats),
     studied: Array.isArray(saved.studied)
-      ? saved.studied.filter((x) => typeof x === "string")
+      ? [...new Set(saved.studied.filter((x) => typeof x === "string"))]
       : [],
     cards: cleanCards(saved.cards),
     failed: cleanFailed(saved.failed),
@@ -116,15 +120,40 @@ function sanitizeState(doms, saved) {
   };
 }
 
+// Si la lectura falla, solo una nueva lectura correcta permite volver a guardar.
+let readable = true;
+
 export function loadState(doms) {
-  const base = emptyState(doms);
+  let raw;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return base;
-    return sanitizeState(doms, JSON.parse(raw)) ?? base;
+    raw = localStorage.getItem(KEY);
+    readable = true;
   } catch {
-    return base;
+    readable = false;
+    return emptyState(doms);
   }
+  try {
+    return sanitizeState(doms, JSON.parse(raw ?? "null")) ?? emptyState(doms);
+  } catch {
+    return emptyState(doms);
+  }
+}
+
+function protectOriginal() {
+  if (!readable) return false;
+  const raw = localStorage.getItem(KEY);
+  if (raw !== null && !parseExport(raw)) localStorage.setItem(KEY + ".bak", raw);
+  return true;
+}
+
+export function hasProgress({ stats, studied, cards, failed, runs }) {
+  return studied.length > 0 || runs.length > 0 || Object.keys(cards).length > 0 ||
+    Object.keys(failed).length > 0 || Object.values(stats).some((s) => s.seen > 0);
+}
+
+export function studiedLessons(studied, lessons) {
+  const ids = new Set(lessons.map((l) => l.id));
+  return studied.filter((id) => ids.has(id));
 }
 
 /* Progreso listo para volcar a un fichero .json descargable. */
@@ -137,16 +166,43 @@ export function exportState(state) {
    de otra versión de la app. Devuelve null si el texto no es un estado
    válido, para que quien llama pueda avisar en vez de machacar el progreso
    actual con algo roto. */
-export function importState(doms, text) {
+function parseExport(text) {
   try {
-    return sanitizeState(doms, JSON.parse(text));
+    const saved = JSON.parse(text);
+    if (!isPlain(saved) || saved.v !== 1 || !isPlain(saved.stats) || !isPlain(saved.cards) ||
+        !isPlain(saved.failed) || !Array.isArray(saved.studied) || !Array.isArray(saved.runs)) return null;
+    return saved;
   } catch {
     return null;
   }
 }
 
+export function importState(doms, text) {
+  return sanitizeState(doms, parseExport(text));
+}
+
+export async function readProgressFile(file, onImport) {
+  if (file.size > 1024 * 1024) return "tooLarge";
+  try {
+    return onImport(await file.text());
+  } catch {
+    return "error";
+  }
+}
+
+export function watchState(doms, adopt) {
+  const sync = (event) => {
+    if (event.storageArea !== localStorage || (event.key !== KEY && event.key !== null)) return;
+    // Leer el valor actual evita aplicar eventos que ya se han quedado atrás.
+    adopt(loadState(doms));
+  };
+  window.addEventListener("storage", sync);
+  return () => window.removeEventListener("storage", sync);
+}
+
 export function saveState(state) {
   try {
+    if (!protectOriginal()) return false;
     localStorage.setItem(KEY, JSON.stringify(state));
     return true;
   } catch {
@@ -156,6 +212,7 @@ export function saveState(state) {
 
 export function clearState() {
   try {
+    if (!protectOriginal()) return false;
     localStorage.removeItem(KEY);
     return true;
   } catch {
@@ -172,9 +229,28 @@ const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
 const INTERVAL = { 1: 10 * MIN, 2: DAY, 3: 3 * DAY, 4: 7 * DAY, 5: 21 * DAY };
 
+// Mientras se oculta el reverso, solo se admite una valoración.
+export function cardTransition() {
+  let timer = null;
+  return {
+    start(advance) {
+      if (timer !== null) return false;
+      timer = setTimeout(() => {
+        timer = null;
+        advance();
+      }, 120);
+      return true;
+    },
+    cancel() {
+      clearTimeout(timer);
+      timer = null;
+    },
+  };
+}
+
 /* Una tarjeta nunca vista esta pendiente desde el principio. */
 export function cardState(cards, front) {
-  return cards[front] || { box: 0, due: 0 };
+  return cards[RENAMED.get(front) ?? front] || { box: 0, due: 0 };
 }
 
 export function isDue(cards, front, now = Date.now()) {
@@ -184,7 +260,7 @@ export function isDue(cards, front, now = Date.now()) {
 export function scheduleCard(cards, front, ok, now = Date.now()) {
   const cur = cardState(cards, front);
   const box = ok ? Math.min(cur.box + 1, BOXES) : 1;
-  return { ...cards, [front]: { box, due: now + INTERVAL[box] } };
+  return { ...cards, [RENAMED.get(front) ?? front]: { box, due: now + INTERVAL[box] } };
 }
 
 /* Reparto del mazo para la interfaz: lo que toca hoy y lo que ya esta asentado. */
@@ -228,7 +304,13 @@ export function recordAnswer(failed, id, ok) {
     if (next[id] > 1) next[id] -= 1;
     else delete next[id];
   } else {
-    next[id] = (next[id] || 0) + 1;
+    next[id] = Math.min(Number.MAX_SAFE_INTEGER, (next[id] || 0) + 1);
   }
   return next;
+}
+
+export function archiveRun(state, run, missing, at = Date.now()) {
+  const failed = { ...state.failed };
+  for (const { id } of missing) failed[id] = Math.min(Number.MAX_SAFE_INTEGER, (failed[id] || 0) + 1);
+  return { ...state, failed, runs: [...state.runs, { ...run, at }].slice(-RUNS_KEPT) };
 }

@@ -26,26 +26,26 @@ export const LESSON_BODIES_EN_3 = {
     { t: "h", x: "Two control philosophies" },
     {
       t: "table",
-      head: ["", "Duty cycle", "Dwell time with frequency hopping"],
+      head: ["", "Duty cycle", "US915 FCC FHSS example"],
       rows: [
-        ["Where", "Europe and regions that follow ETSI", "North America and regions that follow the FCC"],
-        ["What it limits", "The percentage of time a sub-band is occupied", "The maximum duration of a transmission on a channel"],
-        ["Typical value", "1% per hour in the default bands", "400 ms per transmission"],
-        ["Practical effect", "Few messages per hour, especially at high SFs", "SF12 is not viable on 125 kHz channels"],
+        ["Where", "Europe and regions that follow ETSI", "US915, 20 dB bandwidth < 250 kHz"],
+        ["What it limits", "The percentage of time a sub-band is occupied", "Total occupancy per frequency"],
+        ["Typical value", "1% per hour in the default bands", "400 ms per frequency in 20 s"],
+        ["Practical effect", "Few messages per hour, especially at high SFs", "Hopping across at least 50 channels"],
       ],
     },
     {
       t: "p",
-      x: "Both approaches pursue the same goal — that nobody monopolizes the shared spectrum — by opposite paths. The European one limits how much you talk in total; the American one limits how long each sentence lasts, forcing you to change channels.",
+      x: "In US915, FHSS with a 20 dB bandwidth below 250 kHz requires at least 50 channels and allows up to 400 ms total per frequency in 20 s. Hybrid systems and DTS have separate rules.",
     },
     {
       t: "warn",
-      x: "The fact that the United States has no duty cycle does not mean you can transmit without limit: dwell time restricts the duration of each message and forces channel rotation. This is a frequent mistake in comparison questions.",
+      x: "Occupancy adds up transmissions on a frequency during the applicable interval. Several short frames can exhaust the allowance.",
     },
     { t: "h", x: "How a device learns additional channels" },
     {
       t: "p",
-      x: "A device starts out knowing only the default channels of its region. From there there are two paths: the optional CFList in the Join-Accept, which delivers additional channels or a mask all at once, and the NewChannelReq command, which adds or removes them one by one during the session. ABP devices, since they receive no Join-Accept, depend exclusively on the latter.",
+      x: "Initial channels depend on region and provisioning, including ABP. In OTAA, CFList can supply frequencies or masks. NewChannelReq changes channels in supported dynamic plans and LinkADRReq manages masks in fixed plans too.",
     },
   ],
   reg2: [
@@ -62,7 +62,7 @@ export const LESSON_BODIES_EN_3 = {
       t: "p",
       x: "Most networks add five more channels, typically 867.1, 867.3, 867.5, 867.7 and 867.9 MHz, communicated via CFList or NewChannelReq, up to the usual eight of a standard gateway.",
     },
-    { t: "h", x: "Data rates" },
+    { t: "h", x: "Classic EU868 plan (DR0–DR7) without FOpts or repeater compatibility requirements" },
     {
       t: "table",
       head: ["DR", "Configuration", "Bit rate", "Application payload"],
@@ -79,12 +79,12 @@ export const LESSON_BODIES_EN_3 = {
     },
     {
       t: "key",
-      x: "The mnemonic rule: in EU868 the DR number and the SF add up to 17 between DR0 and DR5. DR0 is SF12, DR5 is SF7. DR6 and DR7 are the special cases of 250 kHz and GFSK.",
+      x: "In EU868, DR + SF = 12 from DR0 to DR5. DR0 is SF12 and DR5 is SF7. DR6 uses 250 kHz and DR7 uses FSK. LR-FHSS has its own payload limits.",
     },
     { t: "h", x: "Receive windows" },
     {
       t: "p",
-      x: "RX1 uses the uplink frequency and the data rate resulting from applying RX1DROffset, which defaults to 0 (same data rate as the uplink). RX2 uses 869.525 MHz with DR0. That frequency lies in the 869.4 to 869.65 MHz sub-band, which allows 500 mW of power and a 10% duty cycle: the fallback downlink has the most generous channel in the plan.",
+      x: "By default RX1 reuses the uplink frequency and, with RX1DROffset=0, keeps the same DR for DR0–DR7. For LR-FHSS check the regional table. DlChannelReq can change frequency. RX2 defaults to 869.525 MHz and DR0 in the 10% sub-band.",
     },
     { t: "h", x: "Power and occupancy" },
     {
@@ -98,38 +98,38 @@ export const LESSON_BODIES_EN_3 = {
     },
     {
       t: "warn",
-      x: "Be careful with ERP and EIRP: 14 dBm ERP is equivalent to 16 dBm EIRP, because the dipole reference differs from the isotropic one by 2.15 dB. Exam questions often mix both units.",
+      x: "Add 2.15 dB to convert ERP to EIRP. Thus 14 dBm ERP equals 16.15 dBm EIRP, about 16 dBm rounded.",
     },
     { t: "h", x: "Practical consequence of the 1% limit" },
     {
       t: "p",
-      x: "With a 12-byte message at SF12 (about 1,483 ms of time on air), the 1% limit allows about 24 messages per hour and forces you to wait almost 150 seconds between transmissions. The same message at SF7 occupies 62 ms, which leaves room for more than 500 messages per hour. The difference between a design that works and one that does not is almost always right there.",
+      x: "With 12 application bytes at SF12 (1,483 ms), 1% allows about 24 messages per hour. Uniform spacing gives about 147 s idle time. SF7 (62 ms) allows over 500 messages per hour.",
     },
   ],
   reg3: [
-    { t: "h", x: "US915" },
+    { t: "h", x: "US915 classic plan" },
     {
       t: "p",
       x: "The North American plan is structurally different from the European one. In the uplink it defines 64 channels of 125 kHz starting at 902.3 MHz with 200 kHz spacing, which support DR0 to DR3, plus 8 channels of 500 kHz starting at 903.0 MHz with 1.6 MHz spacing, which support DR4. In the downlink there are 8 channels of 500 kHz starting at 923.3 MHz, with 600 kHz spacing.",
     },
     {
       t: "table",
-      head: ["Aspect", "EU868", "US915"],
+      head: ["Aspect", "Classic EU868", "Classic US915"],
       rows: [
         ["Uplink channels", "3 mandatory + additional", "64 x 125 kHz + 8 x 500 kHz"],
         ["Downlink channels", "Same as the uplink + RX2", "8 dedicated 500 kHz"],
-        ["Restriction", "1% duty cycle", "400 ms dwell time"],
+        ["Restriction", "1% on default channels", "Depends on FCC mode and bandwidth"],
         ["RX2", "869.525 MHz, DR0", "923.3 MHz, DR8 (SF12/500 kHz)"],
-        ["Slowest usable SF", "SF12", "SF10 on 125 kHz because of dwell time"],
+        ["Slowest uplink SF at 125 kHz", "SF12", "SF10"],
       ],
     },
     {
       t: "p",
-      x: "The number of channels creates a problem of its own: an 8-channel gateway covers only a fraction of the 64 available. Hence the concept of the sub-band, a group of 8 channels of 125 kHz plus one of 500 kHz. Devices must know which sub-band the network operates in, or they will waste join attempts by transmitting on channels nobody is listening to.",
+      x: "A typical sub-band groups eight 125 kHz channels and one 500 kHz channel. A gateway covering only that group misses join attempts on other channels.",
     },
     {
       t: "warn",
-      x: "Joining in US915 is a classic source of problems: if the device tries all 72 channels and the gateway listens on only 8, most attempts are lost. That is why many devices allow the sub-band to be fixed at the factory.",
+      x: "During acquisition follow the regional channel and DR sequence. Check compliance requirements before restricting join to one sub-band.",
     },
     { t: "h", x: "AS923" },
     {
@@ -142,7 +142,7 @@ export const LESSON_BODIES_EN_3 = {
       head: ["Plan", "Region", "Distinguishing feature"],
       rows: [
         ["AU915", "Australia", "Structure similar to US915 with its own channels"],
-        ["IN865", "India", "Three default channels, no strict duty cycle"],
+        ["IN865", "India", "Three default channels in 865–867 MHz and up to 30 dBm EIRP"],
         ["KR920", "Korea", "Requires listen before talk (LBT)"],
         ["CN470", "China", "96 channels, with specific downlink plans"],
         ["RU864", "Russia", "Similar to EU868 with a shifted band"],
@@ -171,7 +171,7 @@ export const LESSON_BODIES_EN_3 = {
     {
       t: "list",
       x: [
-        "P_tx: transmitter output power. In EU868, 14 dBm ERP at most in the default bands.",
+        "P_tx is conducted power at the transmitter output. For EIRP add G_tx in dBi and subtract L_tx. ERP is 2.15 dB lower.",
         "G_tx and G_rx: antenna gains. A higher-gain antenna concentrates energy in one plane, it does not create it: it gains horizontal range at the expense of vertical coverage.",
         "L_tx and L_rx: cable and connector losses. With cheap cable at 868 MHz, 3 dB is easily lost in a few meters.",
         "L_path: the real unknown. In free space at 868 MHz, one kilometer costs about 91 dB, but in an urban environment it can cost much more.",
@@ -194,7 +194,7 @@ export const LESSON_BODIES_EN_3 = {
     },
     {
       t: "p",
-      x: "That exponent sums up all the complexity of the environment. Going from rural to dense urban can cut the range from kilometers to hundreds of meters with the same equipment.",
+      x: "The resulting distance is a limit of the path loss model. It does not guarantee line of sight or account on its own for the horizon, antenna heights or Earth curvature.",
     },
     { t: "h", x: "Height and the Fresnel zone" },
     {
@@ -208,23 +208,23 @@ export const LESSON_BODIES_EN_3 = {
     { t: "h", x: "Fade margin" },
     {
       t: "p",
-      x: "A calculation that gives zero margin does not work in the real world. Propagation varies with rain, seasonal vegetation, traffic, and the position of the device inside a utility pit. Common practice is to reserve between 10 and 20 dB of margin over the theoretical calculation and always validate with field measurements before committing to a deployment.",
+      x: "A 10–20 dB margin is a guideline. Adjust it for target availability and changes in vegetation, traffic or node position. Validate with field measurements.",
     },
   ],
   ops2: [
     {
       t: "p",
-      x: "LoRaWAN uses pure random medium access: the node transmits whenever it wants, without listening first or asking for a turn. This is what lets the device sleep almost all the time, and it is also what makes capacity degrade non-linearly.",
+      x: "In classic random LoRaWAN access, the node transmits without first sensing the channel. Depending on the plan and access method, channel sensing such as LBT may also apply.",
     },
     { t: "h", x: "The ALOHA model" },
     {
       t: "p",
-      x: "Without coordination, two frames that overlap in time, channel and spreading factor collide. The collision probability grows with the square of the offered traffic, so a network that works well at 20% load can fall apart at 40%. The saturation point arrives sooner than intuition suggests.",
+      x: "In ideal pure ALOHA with equal frame durations and Poisson arrivals, Pcol = 1 − exp(−2G). G is offered load in frames per frame time. In real radio, capture, relative powers, partial overlap and receiver capabilities may allow a frame to survive.",
     },
     { t: "h", x: "The disproportionate cost of high SFs" },
     {
       t: "p",
-      x: "Here is the central idea of this lesson. An identical message occupies the channel for about 62 ms at SF7 and almost 1,500 ms at SF12. A node at the cell edge consumes, for each message, as much airtime as twenty-four nearby nodes.",
+      x: "From SF7 to SF12, Tsym increases 32-fold. With 12 application bytes on uplink and no FOpts (125 kHz, CR 4/5), airtime rises from 62 to 1,483 ms, about 24-fold.",
     },
     {
       t: "key",
@@ -260,25 +260,25 @@ export const LESSON_BODIES_EN_3 = {
     { t: "h", x: "Energy budget" },
     {
       t: "p",
-      x: "The consumption of a LoRaWAN device is split between sleep current, sensor measurement and the radio. In a well-made design, the radio dominates, and within the radio, transmission time dominates.",
+      x: "Add sleep, sensing and radio consumption. Which component dominates depends on current and time spent in each state.",
     },
     {
       t: "p",
-      x: "The basic calculation is to add up the charge of each activity in microamp-hours and multiply it by the daily frequency. A message at SF7 uses on the order of a tenth of what the same one at SF12 does; a confirmed frame adds listening in RX1 and, if that fails, in RX2 plus the complete retransmission.",
+      x: "With 12 application bytes, 125 kHz, CR 4/5 and equal current, SF12 transmission uses about 24 times the charge of SF7 without FOpts. The full cycle includes reception and sleep. Class A opens windows after unconfirmed uplinks too. Confirmed traffic adds ACKs, actual reception and possible retries.",
     },
     {
       t: "list",
       x: [
-        "Reduce time on air before anything else: it is the lever with the greatest effect.",
+        "If transmission dominates, reduce airtime.",
         "Avoid confirmations in periodic telemetry; a lost reading rarely justifies the cost.",
-        "Watch out for repeated joins: each one is several transmissions plus long listening windows.",
+        "Joining on the first attempt takes one node transmission and one network reply. Retries increase consumption.",
         "Compress the payload, but remember there are 13 bytes of fixed overhead that you cannot eliminate.",
       ],
     },
     { t: "h", x: "FUOTA" },
     {
       t: "p",
-      x: "Over-the-air firmware update is possible in LoRaWAN, but it requires coordinating four application-layer pieces:",
+      x: "A multicast FUOTA campaign typically coordinates these four functions. Timing and firmware management may also use other mechanisms.",
     },
     {
       t: "num",
@@ -291,7 +291,7 @@ export const LESSON_BODIES_EN_3 = {
     },
     {
       t: "p",
-      x: "During distribution, devices temporarily switch to Class B or C to be able to receive the stream, and return to Class A when finished. The redundancy of the fragmented transport is what makes the process viable: without it, a single lost fragment would force the whole campaign to be repeated.",
+      x: "During distribution, nodes can temporarily switch to B or C. Without redundancy, a lost fragment leaves the block incomplete and recovery depends on available retransmission mechanisms.",
     },
     {
       t: "warn",
@@ -300,7 +300,7 @@ export const LESSON_BODIES_EN_3 = {
     { t: "h", x: "Geolocation" },
     {
       t: "p",
-      x: "Without GPS on the device, the network can estimate positions by time difference of arrival (TDoA) between GPS-synchronized gateways. At least three receptions are needed, and typical accuracy ranges from tens to hundreds of meters, depending heavily on gateway geometry. The RSSI-based alternative is much coarser and is only good for locating at cell level.",
+      x: "TDoA compares arrival times at three or more gateways with precise synchronized timestamps, for example using GNSS. Accuracy depends on geometry. RSSI typically gives a coarser estimate.",
     },
     { t: "h", x: "Certification" },
     {

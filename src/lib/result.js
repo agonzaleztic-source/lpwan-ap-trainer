@@ -21,7 +21,7 @@ export function scoreBand(score) {
 export const BAND_COLOR = { pass: "var(--green)", near: "var(--amber)", low: "var(--red)" };
 
 const DOM_ORDER = Object.fromEntries(DOMAINS.map((d, i) => [d.id, i]));
-const pct = (hits, n) => (n ? Math.round((hits / n) * 100) : 0);
+const pct = (hits, n) => (n ? Math.floor(hits * 100 / n) : 0);
 
 /* `log`: respuestas dadas, [{ q, idx }] con q.a la correcta y q.dom el dominio.
    `unanswered`: preguntas que se quedaron sin responder (el simulacro que se
@@ -59,8 +59,17 @@ export function summarize(log, unanswered = []) {
     unanswered: unanswered.length,
     n,
     score,
-    passed: n > 0 && score >= PASS_MARK,
+    passed: n > 0 && hits * 100 >= PASS_MARK * n,
     band: scoreBand(score),
     byDomain,
   };
+}
+
+export function sustainedReadiness(runs) {
+  const last = runs.filter((r) => r.mock).slice(-3);
+  return last.length === 3 && last.every((r) => r.score >= 85);
+}
+
+export function secondsLeft(end, now = Date.now()) {
+  return Math.max(0, Math.ceil((end - now) / 1000));
 }

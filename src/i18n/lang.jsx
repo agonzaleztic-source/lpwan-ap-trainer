@@ -7,7 +7,7 @@
    examen es en inglés y ese es el público al que llega la app fuera de
    España. */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { STRINGS, LANGS } from "./strings.js";
 import { loadEnglish, englishLoaded } from "./content.js";
 
@@ -31,6 +31,21 @@ function writeLang(lang) {
   try { localStorage.setItem(KEY, lang); } catch { /* sin almacenamiento */ }
 }
 
+// Cada proveedor mantiene su propia secuencia de peticiones.
+export function languageSelector(apply) {
+  let request = 0;
+  return async (next) => {
+    if (!LANGS.includes(next)) return;
+    const id = ++request;
+    if (next === "en" && !englishLoaded()) {
+      try { await loadEnglish(); } catch { return; }
+    }
+    if (id !== request) return;
+    apply(next);
+    writeLang(next);
+  };
+}
+
 const LangContext = createContext({ lang: DEFAULT_LANG, t: STRINGS[DEFAULT_LANG], setLang: () => {} });
 
 export function LangProvider({ children }) {
@@ -51,13 +66,7 @@ export function LangProvider({ children }) {
     return () => { live = false; };
   }, [ready]);
 
-  const setLang = useCallback((next) => {
-    if (!LANGS.includes(next)) return;
-    writeLang(next);
-    if (next === "es" || englishLoaded()) { setLangState(next); return; }
-    /* Sigue viéndose el idioma actual hasta que llegue el chunk. */
-    loadEnglish().then(() => setLangState(next), () => {});
-  }, []);
+  const [setLang] = useState(() => languageSelector(setLangState));
 
   /* El atributo lang del documento importa para lectores de pantalla,
      separación silábica y corrector del navegador. */

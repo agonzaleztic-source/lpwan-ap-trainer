@@ -1,3 +1,4 @@
+import { timeOnAir } from "../../lib/radio.js";
 import { describe, it, expect } from "vitest";
 import { QUESTIONS } from "../questions.js";
 import { LESSONS } from "../lessons.js";
@@ -143,6 +144,56 @@ describe("traducción al inglés de tarjetas y tablas", () => {
       expect(en, `falta la tabla ${name}`).toBeDefined();
       expect(en, `filas de ${name}`).toHaveLength(es.length);
       es.forEach((row, i) => expect(en[i], `columnas de ${name}[${i}]`).toHaveLength(row.length));
+    }
+  });
+});
+
+describe("coherencia técnica en ambos idiomas", () => {
+  it("DR + SF = 12 en EU868 de DR0 a DR5", () => {
+    for (const [table, bodies] of [[TABLES_ES, LESSON_BODIES], [TABLES_EN, LESSON_BODIES_EN]]) {
+      const lesson = bodies.reg2.find((b) => b.rows?.[0][0] === "DR0");
+      for (let dr = 0; dr <= 5; dr++) {
+        const sf = `SF${12 - dr}`;
+        expect(table.T_DR_EU[dr][1]).toBe(sf);
+        expect(lesson.rows[dr][1]).toContain(sf);
+      }
+    }
+    const content = [QUESTIONS, QUESTIONS_EN, LESSONS, CHECKS_EN, LESSON_BODIES, LESSON_BODIES_EN, CARDS, CARDS_EN, TABLES_ES, TABLES_EN];
+    expect(JSON.stringify(content)).not.toMatch(/suman 17|add up to 17|sum to 17|DR\s*\+\s*SF\s*=\s*17/i);
+  });
+
+  it("la tabla de uplink y el consumo de TX a 40 mA coinciden con la calculadora", () => {
+    for (const bodies of [LESSON_BODIES, LESSON_BODIES_EN]) {
+      const { head, rows } = bodies.phy3.find((b) => b.rows?.[0][0].startsWith("SF7"));
+      expect(head.slice(1).map((label) => parseInt(label, 10))).toEqual([12, 51]);
+      expect(rows.map(([label]) => label)).toEqual([7, 9, 10, 12].map((sf) => `SF${sf} / 125 kHz`));
+      const charge = bodies.phy3.find((b) => b.x?.includes("40 mA")).x.replaceAll(",", ".");
+      for (const [config, ...cells] of rows) {
+        const sf = Number(config.match(/^SF(\d+)/)[1]);
+        const expected = [12, 51].map((bytes) => {
+          const { toa } = timeOnAir({ sf, bw: 125000, cr: 1, payload: bytes + 13 });
+          if (sf === 7 || sf === 12) expect(charge).toContain(`${(40 * toa / 3600).toFixed(3)} µAh`);
+          return Math.round(toa);
+        });
+        expect(cells.map((cell) => Number(cell.replace(/\D/g, "")))).toEqual(expected);
+      }
+    }
+  });
+
+  it("las respuestas sensibles conservan la posición y son únicas en ES y EN", () => {
+    for (const [id, pattern] of [
+      [8, /^12[.,]25 .*\(8 \+ 4[.,]25\)$/],
+      [36, /contador|counter/i],
+      [88, /^FSK/],
+      [95, /^Network Activation Record$/],
+      [97, /AS-ID/],
+      [121, /SNwkSIntKey/],
+      [171, /RX1DROffset/],
+    ]) {
+      const q = QUESTIONS.find((item) => item.id === id);
+      for (const { opts } of [q, QUESTIONS_EN[id]]) {
+        expect(opts.filter((opt) => pattern.test(opt)), `Q${id}`).toEqual([opts[q.a]]);
+      }
     }
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { timeOnAir, shuffle, shuffleOptions, randSeed, rng } from "./radio.js";
+import { appBytes, phyBytes, timeOnAir, shuffle, shuffleOptions, randSeed, rng } from "./radio.js";
 
 /* Los tiempos en aire se contrastan contra los valores de referencia que
    publica Semtech para la modulacion LoRa (AN1200.13). Si alguien toca la
@@ -19,11 +19,11 @@ describe("tiempo en aire", () => {
     expect(r.symbols).toBe(23);
   });
 
-  it("activa el optimizador de baja tasa solo con SF11-12 en 125 kHz", () => {
+  it("activa el optimizador de baja tasa con símbolos de al menos 16 ms", () => {
     expect(timeOnAir({ sf: 11, bw: 125000, cr: 1, payload: 10 }).de).toBe(1);
     expect(timeOnAir({ sf: 12, bw: 125000, cr: 1, payload: 10 }).de).toBe(1);
     expect(timeOnAir({ sf: 10, bw: 125000, cr: 1, payload: 10 }).de).toBe(0);
-    expect(timeOnAir({ sf: 12, bw: 250000, cr: 1, payload: 10 }).de).toBe(0);
+    expect(timeOnAir({ sf: 12, bw: 250000, cr: 1, payload: 10 }).de).toBe(1);
   });
 
   it("subir un SF en 125 kHz aproximadamente duplica el tiempo en aire", () => {
@@ -110,4 +110,16 @@ describe("generador con semilla", () => {
     const a = rng(2024), b = rng(2024);
     for (let i = 0; i < 100; i++) expect(a()).toBe(b());
   });
+});
+
+it("calcula el tiempo completo con LDRO a SF12/250", () => {
+  const params = { sf: 12, bw: 250000, cr: 1, payload: 64 };
+  expect(timeOnAir(params).toa).toBeCloseTo(1396.736, 3);
+  expect(timeOnAir({ ...params, bw: 256000 }).de).toBe(1);
+  expect(timeOnAir({ ...params, bw: 500000 }).de).toBe(0);
+});
+
+it("usa bytes enteros y omite FPort sin carga", () => {
+  expect(["-1", "0", "1.9", "300"].map(appBytes).map(phyBytes)).toEqual([12, 12, 14, 255]);
+  expect(timeOnAir({ sf: 7, bw: 125000, cr: 1, payload: phyBytes(0) }).toa).toBeCloseTo(41.216, 3);
 });

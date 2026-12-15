@@ -1,13 +1,13 @@
 /* Tablas de referencia rápida en inglés. Misma forma que src/data/tables.js. */
 export const T_DR_EU = [
-  ["DR0", "SF12", "125 kHz", "250 bit/s", "51 B"],
+  ["DR0 (classic plan DR0–DR7)", "SF12", "125 kHz", "250 bit/s", "51 B"],
   ["DR1", "SF11", "125 kHz", "440 bit/s", "51 B"],
   ["DR2", "SF10", "125 kHz", "980 bit/s", "51 B"],
   ["DR3", "SF9", "125 kHz", "1,760 bit/s", "115 B"],
-  ["DR4", "SF8", "125 kHz", "3,125 bit/s", "242 B"],
-  ["DR5", "SF7", "125 kHz", "5,470 bit/s", "242 B"],
-  ["DR6", "SF7", "250 kHz", "11,000 bit/s", "242 B"],
-  ["DR7", "FSK", "—", "50,000 bit/s", "242 B"],
+  ["DR4", "SF8", "125 kHz", "3,125 bit/s", "242 B without FOpts or repeater"],
+  ["DR5", "SF7", "125 kHz", "5,470 bit/s", "242 B without FOpts or repeater"],
+  ["DR6", "SF7", "250 kHz", "11,000 bit/s", "242 B without FOpts or repeater"],
+  ["DR7", "FSK", "—", "50,000 bit/s", "242 B without FOpts or repeater"],
 ];
 
 export const T_MTYPE = [
@@ -22,11 +22,12 @@ export const T_MTYPE = [
 ];
 
 export const T_CID = [
+  ["0x01", "ResetInd/ResetConf (1.1)", "End-device", "Reports an ABP reset"],
   ["0x02", "LinkCheck", "End-device", "Link margin and number of gateways"],
   ["0x03", "LinkADR", "Network Server", "DR, power, channel mask, NbTrans"],
   ["0x04", "DutyCycle", "Network Server", "Aggregated duty-cycle limit"],
   ["0x05", "RXParamSetup", "Network Server", "RX1DROffset and RX2 parameters"],
-  ["0x06", "DevStatus", "Network Server", "End-device battery and SNR margin"],
+  ["0x06", "DevStatus", "Network Server", "Battery and signed SNR of the last reception"],
   ["0x07", "NewChannel", "Network Server", "Add or remove an uplink channel"],
   ["0x08", "RXTimingSetup", "Network Server", "RX1 delay"],
   ["0x09", "TxParamSetup", "Network Server", "Maximum EIRP and dwell time"],
@@ -39,16 +40,19 @@ export const T_CID = [
   ["0x10", "PingSlotInfo", "End-device", "Ping slot periodicity (Class B)"],
   ["0x11", "PingSlotChannel", "Network Server", "Ping slot frequency and DR"],
   ["0x13", "BeaconFreq", "Network Server", "Beacon frequency"],
+  ["0x20", "DeviceModeInd/DeviceModeConf (1.1)", "End-device", "Switch between Classes A and C"],
 ];
 
 export const T_KEYS = [
-  ["AppKey", "1.0.x and 1.1", "Root", "Derives the session keys (1.0.x) or only the AppSKey (1.1)"],
-  ["NwkKey", "1.1", "Root", "Derives the three network session keys"],
-  ["NwkSKey", "1.0.x", "Session", "Frame MIC and MAC command encryption"],
+  ["AppKey", "1.0.x and 1.1", "Root", "Derives both keys in 1.0.x and only AppSKey in 1.1 with OptNeg=1"],
+  ["NwkKey", "1.1", "Root", "With OptNeg=1 derives the three network session keys"],
+  ["NwkSKey", "1.0.x", "Session", "Data MIC and port 0 FRMPayload encryption. FOpts in clear text"],
   ["AppSKey", "1.0.x and 1.1", "Session", "Encrypts the application FRMPayload"],
   ["FNwkSIntKey", "1.1", "Session", "Half of the uplink MIC (forwarding NS)"],
   ["SNwkSIntKey", "1.1", "Session", "Half of the uplink MIC and the downlink MIC"],
   ["NwkSEncKey", "1.1", "Session", "Encrypts MAC commands"],
+  ["JSIntKey", "1.1", "Derived", "MIC of type 1 Rejoin-Request and Join-Accept with OptNeg=1"],
+  ["JSEncKey", "1.1", "Derived", "Encrypts Join-Accept after rejoin"],
 ];
 
 export const T_TIMES = [
@@ -56,9 +60,9 @@ export const T_TIMES = [
   ["RECEIVE_DELAY2", "2 s", "RX2 opens (always DELAY1 + 1 s)"],
   ["JOIN_ACCEPT_DELAY1", "5 s", "First window after the Join-Request"],
   ["JOIN_ACCEPT_DELAY2", "6 s", "Second window after the Join-Request"],
-  ["ADR_ACK_LIMIT", "64", "Uplinks without a downlink before setting ADRACKReq"],
-  ["ADR_ACK_DELAY", "32", "Additional uplinks before starting the backoff"],
-  ["ACK_TIMEOUT", "2 ± 1 s", "Wait before retrying a downlink in Class B or C"],
+  ["ADR_ACK_LIMIT", "64 by default", "Uplinks without a downlink before setting ADRACKReq"],
+  ["ADR_ACK_DELAY", "32 by default", "Additional uplinks before starting the backoff"],
+  ["ACK_TIMEOUT", "2 ± 1 s", "Random delay after RX2 before retrying a confirmed uplink without ACK (RETRANSMIT_TIMEOUT in 1.0.4)"],
   ["Beacon period", "128 s", "Interval between Class B beacons"],
 ];
 

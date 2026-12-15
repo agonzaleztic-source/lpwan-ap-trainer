@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
+  readProgressFile, cardTransition, watchState, archiveRun, studiedLessons, hasProgress,
   emptyState, loadState, saveState, clearState, exportState, importState,
   cardState, isDue, scheduleCard, deckStatus, recordAnswer, BOXES,
 } from "./store.js";
@@ -119,7 +120,7 @@ describe("exportar e importar progreso", () => {
   });
 
   it("aplica el mismo saneado que loadState a un fichero con basura", () => {
-    const texto = JSON.stringify({ v: 1, studied: ["phy1", 42], cards: { __proto__: { box: 5, due: 0 } } });
+    const texto = JSON.stringify({ ...emptyState(DOMS), studied: ["phy1", 42], cards: { __proto__: { box: 5, due: 0 } } });
     const s = importState(DOMS, texto);
     expect(s.studied).toEqual(["phy1"]);
     expect(Object.getPrototypeOf(s.cards)).toBe(Object.prototype);
@@ -198,4 +199,133 @@ describe("fallos pendientes", () => {
   it("acertar algo que no se habia fallado no lo mete en la lista", () => {
     expect(recordAnswer({}, 5, true)).toEqual({});
   });
+});
+
+describe("protección del progreso", () => {
+  it.each(["v", "stats", "studied", "cards", "failed", "runs"])("exige %s y su tipo", (key) => {
+    const s = emptyState(DOMS);
+    delete s[key];
+    expect(importState(DOMS, exportState(s))).toBeNull();
+    s[key] = ["studied", "runs"].includes(key) ? {} : [];
+    expect(importState(DOMS, exportState(s))).toBeNull();
+  });
+
+  it("limita contadores e historial y cuenta solo lecciones vigentes", () => {
+    const s = emptyState(DOMS);
+    expect(hasProgress(s)).toBe(false);
+    s.stats.phy = { seen: 2.8, right: 7 };
+    s.failed = { a: 1e30 };
+    s.runs = [{ n: 0 }, { n: 2, score: 104 }, { n: 1, score: -3 }];
+    s.studied = ["a", "a", "antigua"];
+    const clean = importState(DOMS, exportState(s));
+    expect(hasProgress(clean)).toBe(true);
+    expect(clean.stats.phy).toEqual({ seen: 2, right: 2 });
+    expect(clean.failed).toEqual({});
+    expect(clean.runs.map((r) => r.score)).toEqual([100, 0]);
+    expect(clean.studied).toEqual(["a", "antigua"]);
+    expect(studiedLessons(clean.studied, [{ id: "a" }])).toEqual(["a"]);
+  });
+
+  it.each(["{", "", '{"v":2}'])("conserva el texto original %s", (raw) => {
+    localStorage._raw(raw);
+    const s = loadState(DOMS);
+    expect(saveState(s)).toBe(true);
+    expect(localStorage.getItem(KEY + ".bak")).toBe(raw);
+    expect(saveState(s)).toBe(true);
+    expect(localStorage.getItem(KEY + ".bak")).toBe(raw);
+  });
+
+  it("bloquea la escritura tras un fallo de lectura o copia", () => {
+    localStorage._raw("{");
+    const { getItem, setItem } = localStorage;
+    localStorage.getItem = () => { throw Error(); };
+    const s = loadState(DOMS);
+    localStorage.getItem = getItem;
+    expect(saveState(s)).toBe(false);
+    loadState(DOMS);
+    localStorage.setItem = (key, value) => {
+      if (key !== KEY) throw Error();
+      setItem(key, value);
+    };
+    expect(saveState(s)).toBe(false);
+    expect(getItem(KEY)).toBe("{");
+  });
+
+  it("migra DevNonce sin sobrescribir la caja nueva", () => {
+    const old = "DevNonce ≥ 1.0.3";
+    const key = "DevNonce (1.0.4 y 1.1)";
+    const read = (cards) => importState(DOMS, exportState({ ...emptyState(DOMS), cards })).cards;
+    const a = { box: 2, due: 2 }, b = { box: 3, due: 9 };
+    expect(read({ [old]: a })).toEqual({ [key]: a });
+    // Incluso si la pestaña aún muestra el anverso antiguo, se usa una sola caja.
+    const updated = scheduleCard({ [key]: a }, old, true, 0);
+    expect(Object.keys(updated)).toEqual([key]);
+    expect(cardState(updated, old).box).toBe(3);
+    expect(read({ [old]: a, [key]: b })).toEqual({ [key]: b });
+    expect(read({ [key]: b, [old]: a })).toEqual({ [key]: b });
+  });
+
+  it("archiva un simulacro vacío y suma cada omisión sin tocar dominios", () => {
+    const s = { ...emptyState(DOMS), failed: { a: 1 } };
+    const next = archiveRun(s, { mock: true, n: 2, score: 0 }, [{ id: "a" }, { id: "b" }], 5);
+    expect(next.runs).toEqual([{ mock: true, n: 2, score: 0, at: 5 }]);
+    expect(next.failed).toEqual({ a: 2, b: 1 });
+    expect(next.stats).toBe(s.stats);
+  });
+});
+
+it("adopta cambios y borrados de otra pestaña sin escribir de vuelta", () => {
+  const target = new EventTarget();
+  vi.stubGlobal("window", target);
+  const adopt = vi.fn();
+  const stop = watchState(DOMS, adopt);
+  const send = (key) => target.dispatchEvent(Object.assign(new Event("storage"), { key, storageArea: localStorage }));
+  try {
+    localStorage.setItem = vi.fn();
+    localStorage._put({ v: 1, studied: ["a"] });
+    send("otra");
+    expect(adopt).not.toHaveBeenCalled();
+    send(KEY);
+    expect(adopt.mock.calls[0][0].studied).toEqual(["a"]);
+    localStorage.removeItem(KEY);
+    send(KEY);
+    send(null);
+    expect(adopt).toHaveBeenLastCalledWith(emptyState(DOMS));
+    expect(localStorage.setItem).not.toHaveBeenCalled();
+    stop();
+    send(KEY);
+    expect(adopt).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("comprueba el límite de 1 MB antes de leer el fichero", async () => {
+  const file = { size: 1024 * 1024 + 1, text: vi.fn().mockResolvedValue("datos") };
+  const accept = vi.fn(() => "ok");
+  expect(await readProgressFile(file, accept)).toBe("tooLarge");
+  expect(file.text).not.toHaveBeenCalled();
+  file.size -= 1;
+  expect(await readProgressFile(file, accept)).toBe("ok");
+  expect(accept).toHaveBeenCalledWith("datos");
+  file.text.mockRejectedValueOnce(Error());
+  expect(await readProgressFile(file, accept)).toBe("error");
+});
+
+it("bloquea la doble valoración y cancela el avance al salir del mazo", () => {
+  vi.useFakeTimers();
+  try {
+    const transition = cardTransition();
+    const advance = vi.fn();
+    expect(transition.start(advance)).toBe(true);
+    expect(transition.start(advance)).toBe(false);
+    vi.advanceTimersByTime(120);
+    expect(advance).toHaveBeenCalledOnce();
+    expect(transition.start(advance)).toBe(true);
+    transition.cancel();
+    vi.advanceTimersByTime(120);
+    expect(advance).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

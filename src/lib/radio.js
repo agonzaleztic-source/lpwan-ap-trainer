@@ -1,7 +1,7 @@
 /* Calculos de radio LoRa: tiempo en aire, sensibilidad y utilidades. */
 export function timeOnAir({ sf, bw, cr, payload, preamble = 8, crc = 1, header = 0 }) {
-  const de = bw === 125000 && sf >= 11 ? 1 : 0;
   const tSym = Math.pow(2, sf) / bw;
+  const de = tSym >= 0.016 ? 1 : 0;
   const tPre = (preamble + 4.25) * tSym;
   const num = 8 * payload - 4 * sf + 28 + 16 * crc - 20 * header;
   const den = 4 * (sf - 2 * de);
@@ -9,6 +9,10 @@ export function timeOnAir({ sf, bw, cr, payload, preamble = 8, crc = 1, header =
   const tPay = nPayload * tSym;
   return { tSym: tSym * 1000, toa: (tPre + tPay) * 1000, symbols: nPayload, de };
 }
+export const appBytes = (value) => Math.max(0, Math.min(242, Math.floor(+value || 0)));
+// Sin carga de aplicación se omite FPort.
+export const phyBytes = (app) => app === 0 ? 12 : app + 13;
+
 export const SENS = { 7: -123, 8: -126, 9: -129, 10: -132, 11: -134.5, 12: -137 };
 /* Formato numérico según el idioma de la interfaz: coma decimal en español,
    punto en inglés. Por defecto español, que es como se escribió el banco. */

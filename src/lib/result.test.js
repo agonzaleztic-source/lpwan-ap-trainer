@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { summarize, scoreBand, PASS_MARK } from "./result.js";
+import { secondsLeft, sustainedReadiness, summarize, scoreBand, PASS_MARK } from "./result.js";
 
 const q = (dom, a = 0) => ({ dom, a });
 const right = (dom) => ({ q: q(dom), idx: 0 });
@@ -61,4 +61,25 @@ describe("resumen del resultado", () => {
   it("sin respuestas no hay nota ni aprobado", () => {
     expect(summarize([])).toMatchObject({ n: 0, score: 0, passed: false, byDomain: [] });
   });
+});
+
+it.each([[39, 49, 79, "near"], [23, 33, 69, "low"]])("no redondea %i de %i a la banda superior", (hits, n, score, band) => {
+  const r = summarize(many(hits, right, "phy"), many(n - hits, q, "phy"));
+  expect(r).toMatchObject({ score, passed: false, band });
+  expect(r.byDomain[0].pct).toBe(score);
+});
+
+it("cuenta el tiempo real incluso después de una pausa", () => {
+  expect(secondsLeft(60000, 1)).toBe(60);
+  expect(secondsLeft(60000, 59999)).toBe(1);
+  expect(secondsLeft(60000, 60000)).toBe(0);
+  expect(secondsLeft(60000, 90000)).toBe(0);
+  expect(summarize([], [q("phy")])).toMatchObject({ score: 0, n: 1, unanswered: 1 });
+});
+
+it("solo usa los tres últimos simulacros para la preparación", () => {
+  const mock = { mock: true, score: 85 };
+  expect(sustainedReadiness([mock, mock, { score: 100 }])).toBe(false);
+  expect(sustainedReadiness([mock, mock, mock, { score: 0 }])).toBe(true);
+  expect(sustainedReadiness([mock, mock, mock, { ...mock, score: 84 }])).toBe(false);
 });

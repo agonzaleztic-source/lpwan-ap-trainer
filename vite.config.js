@@ -64,15 +64,16 @@ function csp() {
   };
 }
 
-/* Emite dist/sw.js a partir de src/sw.js, sellado con la huella del bundle
-   de esta compilación. Cada despliegue estrena nombre de caché y el service
-   worker borra el anterior al activarse, en lugar de acumular versiones. */
+/* Vite emite el worker con la huella de sus fuentes y del bundle. */
 function serviceWorker() {
   return {
     name: "service-worker",
     apply: "build",
+    enforce: "post",
     generateBundle(_opts, bundle) {
-      const h = createHash("sha256");
+      const src = readFileSync(new URL("./src/sw.js", import.meta.url), "utf8");
+      const h = createHash("sha256").update(src);
+      h.update(readFileSync(new URL("./index.html", import.meta.url)));
       for (const name of Object.keys(bundle).sort()) {
         const out = bundle[name];
         h.update(name);
@@ -81,9 +82,9 @@ function serviceWorker() {
       const build = h.digest("hex").slice(0, 8);
       /* Rutas relativas al service worker, que vive en la raíz de la base. */
       const precache = Object.keys(bundle)
-        .filter((n) => /.(js|css)$/.test(n))
+        .filter((n) => /\.(js|css)$/.test(n))
         .map((n) => "./" + n);
-      const src = readFileSync(new URL("./src/sw.js", import.meta.url), "utf8");
+      precache.push("./index.html");
       this.emitFile({
         type: "asset",
         fileName: "sw.js",

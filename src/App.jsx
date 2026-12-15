@@ -4,13 +4,14 @@ import { DOMAINS, DOM_COLOR } from "./data/domains.js";
 import { QUESTIONS } from "./data/questions.js";
 import { CARDS } from "./data/cards.js";
 import { LESSONS } from "./data/lessons.js";
-import { timeOnAir, SENS, fmt, shuffle, shuffleOptions, randSeed } from "./lib/radio.js";
+import { appBytes, phyBytes, timeOnAir, SENS, fmt, shuffle, shuffleOptions, randSeed } from "./lib/radio.js";
 import {
   emptyState, loadState, saveState, clearState, exportState, importState,
+  watchState, archiveRun, hasProgress, studiedLessons, readProgressFile, cardTransition,
   scheduleCard, deckStatus, cardState, humanDelay, recordAnswer, BOXES,
 } from "./lib/store.js";
 import { quizKeyAction } from "./lib/keys.js";
-import { summarize, scoreBand, BAND_COLOR, PASS_MARK } from "./lib/result.js";
+import { secondsLeft, sustainedReadiness, summarize, scoreBand, BAND_COLOR, PASS_MARK } from "./lib/result.js";
 import { LangProvider, useLang } from "./i18n/lang.jsx";
 import { LANGS } from "./i18n/strings.js";
 import { localizeQuestion, localizeCheck, localizeCard, lessonTitle, lessonBody, fetchLessonBody, loadLessonBodies, tables } from "./i18n/content.js";
@@ -240,21 +241,18 @@ function Theory({ studied, markStudied, record }) {
 function Dashboard({ stats, studied, cards, failed, runs, persists, onReset, onExport, onImport, go }) {
   const { lang, t } = useLang();
   const [confirmReset, setConfirmReset] = useState(false);
-  const [importMsg, setImportMsg] = useState(null); // null | "ok" | "error"
+  const [importMsg, setImportMsg] = useState(null);
   const fileRef = useRef(null);
 
   function handleFile(e) {
     const file = e.target.files?.[0];
     e.target.value = ""; // permite volver a elegir el mismo fichero más tarde
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setImportMsg(onImport(String(reader.result)) ? "ok" : "error");
-    reader.onerror = () => setImportMsg("error");
-    reader.readAsText(file);
+    readProgressFile(file, onImport).then(setImportMsg);
   }
   const total = Object.values(stats).reduce((s, v) => s + v.seen, 0);
   const right = Object.values(stats).reduce((s, v) => s + v.right, 0);
-  const pct = total ? Math.round((right / total) * 100) : 0;
+  const pct = total ? Math.floor(right * 100 / total) : 0;
   const nFails = QUESTIONS.filter((q) => failed[q.id]).length;
   const mastered = CARDS.filter((c) => cardState(cards, c.f).box >= 4).length;
   /* Leer el reloj al pintar es intencionado: «pendientes hoy» es lo que vence
@@ -264,7 +262,7 @@ function Dashboard({ stats, studied, cards, failed, runs, persists, onReset, onE
   /* "Sostenido" significa varios intentos seguidos por encima del listón,
      no una buena nota suelta. Se miran los tres últimos. */
   const last3 = runs.slice(-3);
-  const sustained = last3.length === 3 && last3.every((r) => r.score >= 85);
+  const sustained = sustainedReadiness(runs);
   const weak = DOMAINS.map((d) => ({ ...d, n: t.dom[d.id], s: stats[d.id] }))
     .filter((d) => d.s.seen >= 3)
     .sort((a, b) => a.s.right / a.s.seen - b.s.right / b.s.seen)[0];
@@ -289,7 +287,7 @@ function Dashboard({ stats, studied, cards, failed, runs, persists, onReset, onE
         <div className="lw-card">
           <div className="lw-out" style={{ color: "var(--amber)" }}>
             {weak ? weak.n.split(" ")[0] : "—"}
-            <small>{weak ? t.dash.weak(weak.n, Math.round((weak.s.right / weak.s.seen) * 100)) : t.dash.weakNone}</small>
+            <small>{weak ? t.dash.weak(weak.n, Math.floor(weak.s.right * 100 / weak.s.seen)) : t.dash.weakNone}</small>
           </div>
         </div>
       </div>
@@ -378,6 +376,7 @@ function Dashboard({ stats, studied, cards, failed, runs, persists, onReset, onE
         <button className="lw-btn ghost" onClick={() => fileRef.current?.click()}>{t.dash.import}</button>
         <input ref={fileRef} type="file" accept="application/json,.json" onChange={handleFile} hidden />
         {importMsg === "ok" && <span className="lw-note" style={{ color: "var(--green)" }}>{t.dash.imported}</span>}
+        {importMsg === "tooLarge" && <span className="lw-note">{t.dash.tooLarge}</span>}
         {importMsg === "error" && (
           <span className="lw-note" style={{ color: "var(--amber)" }}>{t.dash.importError}</span>
         )}
@@ -404,6 +403,7 @@ function Flashcards({ cards, onGrade }) {
   const [dom, setDom] = useState("all");
   const [flip, setFlip] = useState(false);
   const [queue, setQueue] = useState([]);
+  const [transition] = useState(cardTransition);
   const [extra, setExtra] = useState(false); // repasar aunque no toque todavía
 
   /* El mazo y la cola trabajan siempre con las tarjetas en español, cuyo
@@ -419,17 +419,21 @@ function Flashcards({ cards, onGrade }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- la cola se rehace al cambiar de filtro, ver arriba
     setQueue((extra ? deck : deckStatus(cards, deck).due).map((c) => c.f));
     setFlip(false);
-  }, [dom, extra]); // eslint-disable-line react-hooks/exhaustive-deps
+    return transition.cancel;
+  }, [dom, extra, transition]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const raw = deck.find((c) => c.f === queue[0]);
   const card = raw ? localizeCard(raw, lang) : null;
 
   const grade = (ok) => {
     if (!card) return;
+    // Fallar la devuelve al final de la cola para verla de nuevo hoy.
+    const started = transition.start(() => {
+      setQueue((q) => (ok ? q.slice(1) : [...q.slice(1), card.key]));
+    });
+    if (!started) return;
     onGrade(card.key, ok);
     setFlip(false);
-    // Fallar la devuelve al final de la cola: se vuelve a ver hoy, no dentro de tres días.
-    setTimeout(() => setQueue((q) => (ok ? q.slice(1) : [...q.slice(1), card.key])), 120);
   };
 
   return (
@@ -506,28 +510,32 @@ function Quiz({ record, failed, onAnswer, onRun }) {
   const [pick, setPick] = useState(null);
   const [log, setLog] = useState([]);
   const [left, setLeft] = useState(0);
-  const [saved, setSaved] = useState(false);
+  const end = useRef(0);
+  const saved = useRef(false);
 
-  /* Reloj del simulacro: cada segundo descuenta uno y, al llegar a cero,
-     se acaba el intento. */
   useEffect(() => {
     if (phase !== "run" || !mock) return;
-    const t = setTimeout(() => {
-      setLeft((s) => s - 1);
-      if (left <= 1) setPhase("done");
-    }, 1000);
-    return () => clearTimeout(t);
-  }, [phase, left, mock]);
+    const tick = () => {
+      const remaining = secondsLeft(end.current);
+      setLeft(remaining);
+      if (!remaining) setPhase("done");
+    };
+    const timer = setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [phase, mock]);
 
-  /* El intento se archiva una sola vez al terminar: el criterio de "85 %
-     sostenido" necesita historial, no la nota del último test. */
   useEffect(() => {
-    if (phase !== "done" || saved || !log.length) return;
-    const r = summarize(log, mock ? set.slice(log.length) : []);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- marca de «ya archivado», evita archivarlo dos veces
-    setSaved(true);
-    onRun({ score: r.score, n: r.n, mock });
-  }, [phase, saved, log, mock, set, onRun]);
+    if (phase !== "done" || saved.current) return;
+    const missing = mock ? set.slice(log.length) : [];
+    const r = summarize(log, missing);
+    if (!r.n) return;
+    saved.current = true;
+    onRun({ score: r.score, n: r.n, mock }, missing);
+  }, [phase, log, mock, set, onRun]);
 
   const toggle = (id) =>
     setDoms((d) => (d.includes(id) ? (d.length > 1 ? d.filter((x) => x !== id) : d) : [...d, id]));
@@ -556,12 +564,15 @@ function Quiz({ record, failed, onAnswer, onRun }) {
     // posición de la correcta no debe ser una pista aprendible.
     setSet(chosen.map((q) => shuffleOptions(localizeQuestion(q, lang), randSeed())));
     setMock(isMock);
-    setLeft(isMock ? Math.round((90 * 60 * chosen.length) / 100) : 0);
-    setI(0); setPick(null); setLog([]); setSaved(false); setPhase("run");
+    const duration = isMock ? 54 * chosen.length : 0;
+    end.current = Date.now() + duration * 1000;
+    setLeft(duration);
+    setI(0); setPick(null); setLog([]); saved.current = false; setPhase("run");
   };
 
   const answer = (idx) => {
     if (pick !== null) return;
+    if (mock && !secondsLeft(end.current)) return setPhase("done");
     const q = set[i];
     const ok = idx === q.a;
     setPick(idx);
@@ -699,8 +710,9 @@ function Quiz({ record, failed, onAnswer, onRun }) {
 
   /* En el simulacro, lo que se queda sin responder al acabarse el tiempo
      cuenta como fallo, igual que en el examen real. */
-  const res = summarize(log, mock ? set.slice(log.length) : []);
-  const fails = log.filter((l) => l.idx !== l.q.a);
+  const missing = mock ? set.slice(log.length) : [];
+  const res = summarize(log, missing);
+  const fails = log.filter((l) => l.idx !== l.q.a).concat(missing.map((q) => ({ q, idx: null })));
   const feedback = { pass: t.quiz.feedbackHigh, near: t.quiz.feedbackMid, low: t.quiz.feedbackLow }[res.band];
   return (
     <div>
@@ -752,7 +764,7 @@ function Quiz({ record, failed, onAnswer, onRun }) {
               <div className="lw-card" key={k}>
                 <span className="mono" style={{ fontSize: 11.5, color: DOM_COLOR[f.q.dom] }}>{t.dom[f.q.dom]}</span>
                 <p style={{ fontSize: 15, margin: "8px 0 12px", fontWeight: 500 }}>{f.q.q}</p>
-                <div className="lw-kv"><span style={{ color: "var(--red)" }}>{t.quiz.yourAnswer}</span><b>{f.q.opts[f.idx]}</b></div>
+                <div className="lw-kv"><span style={{ color: "var(--red)" }}>{t.quiz.yourAnswer}</span><b>{f.idx === null ? t.quiz.skipped : f.q.opts[f.idx]}</b></div>
                 <div className="lw-kv"><span style={{ color: "var(--green)" }}>{t.quiz.correctAnswer}</span><b>{f.q.opts[f.q.a]}</b></div>
                 <p style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 12 }}>{f.q.exp}</p>
                 {f.q.ref && <div className="lw-ref">{f.q.ref}</div>}
@@ -786,7 +798,7 @@ function Tools() {
   const [loss, setLoss] = useState(2);
   const [nExp, setNExp] = useState(2.7);
 
-  const phyLen = app + 13;
+  const phyLen = phyBytes(app);
   const r = timeOnAir({ sf, bw, cr, payload: phyLen });
   const perHour = (3600 * (dc / 100)) / (r.toa / 1000);
   const wait = (r.toa / 1000) * (100 / dc - 1);
@@ -826,7 +838,7 @@ function Tools() {
             </select>
           </Field>
           <Field label={t.tools.payload}>
-            <input type="number" min="0" max="242" value={app} onChange={(e) => setApp(Math.max(0, Math.min(242, +e.target.value || 0)))} />
+            <input type="number" min="0" max="242" value={app} onChange={(e) => setApp(appBytes(e.target.value))} />
           </Field>
           <Field label={t.tools.dc}>
             <select value={dc} onChange={(e) => setDc(+e.target.value)}>
@@ -847,6 +859,7 @@ function Tools() {
         <p className="lw-note" style={{ marginTop: 14 }}>
           {t.tools.phyNote(phyLen, app, r.symbols)}
           {r.de ? t.tools.ldro : ""}
+          <br />{t.tools.limits}
         </p>
       </div>
 
@@ -937,16 +950,25 @@ function Shell() {
   const [state, setState] = useState(() => loadState(DOM_IDS));
   const [persists, setPersists] = useState(true);
 
-  /* Guardar es sincronizar con un sistema externo (localStorage); el
-     resultado dice si se pudo y se refleja en el panel. */
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { setPersists(saveState(state)); }, [state]);
+  // Los cambios recibidos ya están guardados. Evitamos devolverlos a la otra pestaña.
+  const external = useRef(null);
+  useEffect(() => watchState(DOM_IDS, (next) => {
+    external.current = next;
+    setState(next);
+  }), []);
+  useEffect(() => {
+    if (state !== external.current) setPersists(saveState(state));
+  }, [state]);
 
-  const { stats, studied, cards, failed, runs } = state;
+  const { stats, cards, failed, runs } = state;
+  const studied = studiedLessons(state.studied, LESSONS);
 
   const record = useCallback((dom, ok) => setState((s) => ({
     ...s,
-    stats: { ...s.stats, [dom]: { seen: s.stats[dom].seen + 1, right: s.stats[dom].right + (ok ? 1 : 0) } },
+    stats: { ...s.stats, [dom]: {
+      seen: Math.min(Number.MAX_SAFE_INTEGER, s.stats[dom].seen + 1),
+      right: Math.min(Number.MAX_SAFE_INTEGER, s.stats[dom].right + (ok ? 1 : 0)),
+    } },
   })), []);
 
   const markStudied = useCallback((id) => setState((s) => (
@@ -961,14 +983,14 @@ function Shell() {
     ...s, failed: recordAnswer(s.failed, id, ok),
   })), []);
 
-  // Solo se conservan los treinta últimos intentos: basta para ver la tendencia.
-  const noteRun = useCallback((run) => setState((s) => ({
-    ...s, runs: [...s.runs, { ...run, at: Date.now() }].slice(-30),
-  })), []);
+  const noteRun = useCallback((run, missing) => {
+    setState((s) => archiveRun(s, run, missing));
+  }, []);
 
   const reset = useCallback(() => {
-    clearState();
-    setState(emptyState(DOM_IDS));
+    setPersists(clearState());
+    external.current = emptyState(DOM_IDS);
+    setState(external.current);
   }, []);
 
   const doExport = useCallback(() => {
@@ -985,10 +1007,11 @@ function Shell() {
      entrada tan poco fiable como lo que ya hubiera en localStorage. */
   const doImport = useCallback((text) => {
     const next = importState(DOM_IDS, text);
-    if (!next) return false;
+    if (!next) return "error";
+    if (hasProgress(state) && !window.confirm(t.dash.replace)) return null;
     setState(next);
-    return true;
-  }, []);
+    return "ok";
+  }, [state, t]);
 
   const nQuestions = QUESTIONS.length + LESSONS.reduce((s, l) => s + l.checks.length, 0);
 

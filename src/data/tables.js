@@ -1,13 +1,13 @@
 /* Tablas de la seccion de referencia rapida. */
 export const T_DR_EU = [
-  ["DR0", "SF12", "125 kHz", "250 bit/s", "51 B"],
+  ["DR0 (plan clásico DR0–DR7)", "SF12", "125 kHz", "250 bit/s", "51 B"],
   ["DR1", "SF11", "125 kHz", "440 bit/s", "51 B"],
   ["DR2", "SF10", "125 kHz", "980 bit/s", "51 B"],
   ["DR3", "SF9", "125 kHz", "1.760 bit/s", "115 B"],
-  ["DR4", "SF8", "125 kHz", "3.125 bit/s", "242 B"],
-  ["DR5", "SF7", "125 kHz", "5.470 bit/s", "242 B"],
-  ["DR6", "SF7", "250 kHz", "11.000 bit/s", "242 B"],
-  ["DR7", "FSK", "—", "50.000 bit/s", "242 B"],
+  ["DR4", "SF8", "125 kHz", "3.125 bit/s", "242 B sin FOpts ni repetidor"],
+  ["DR5", "SF7", "125 kHz", "5.470 bit/s", "242 B sin FOpts ni repetidor"],
+  ["DR6", "SF7", "250 kHz", "11.000 bit/s", "242 B sin FOpts ni repetidor"],
+  ["DR7", "FSK", "—", "50.000 bit/s", "242 B sin FOpts ni repetidor"],
 ];
 export const T_MTYPE = [
   ["000", "Join-Request", "Uplink"],
@@ -20,11 +20,12 @@ export const T_MTYPE = [
   ["111", "Proprietary", "—"],
 ];
 export const T_CID = [
+  ["0x01", "ResetInd/ResetConf (1.1)", "Nodo", "Notifica reinicio en ABP"],
   ["0x02", "LinkCheck", "Nodo", "Margen de enlace y número de gateways"],
   ["0x03", "LinkADR", "Servidor", "DR, potencia, máscara de canales, NbTrans"],
   ["0x04", "DutyCycle", "Servidor", "Límite agregado de ciclo de trabajo"],
   ["0x05", "RXParamSetup", "Servidor", "RX1DROffset y parámetros de RX2"],
-  ["0x06", "DevStatus", "Servidor", "Batería y margen SNR del nodo"],
+  ["0x06", "DevStatus", "Servidor", "Batería y SNR con signo de la última recepción"],
   ["0x07", "NewChannel", "Servidor", "Alta o baja de canal de uplink"],
   ["0x08", "RXTimingSetup", "Servidor", "Retardo de RX1"],
   ["0x09", "TxParamSetup", "Servidor", "EIRP máxima y dwell time"],
@@ -37,24 +38,27 @@ export const T_CID = [
   ["0x10", "PingSlotInfo", "Nodo", "Periodicidad de ping slot (clase B)"],
   ["0x11", "PingSlotChannel", "Servidor", "Frecuencia y DR de los ping slots"],
   ["0x13", "BeaconFreq", "Servidor", "Frecuencia de baliza"],
+  ["0x20", "DeviceModeInd/DeviceModeConf (1.1)", "Nodo", "Cambio entre clases A y C"],
 ];
 export const T_KEYS = [
-  ["AppKey", "1.0.x y 1.1", "Raíz", "Deriva claves de sesión (1.0.x) o solo la AppSKey (1.1)"],
-  ["NwkKey", "1.1", "Raíz", "Deriva las tres claves de sesión de red"],
-  ["NwkSKey", "1.0.x", "Sesión", "MIC de las tramas y cifrado de comandos MAC"],
+  ["AppKey", "1.0.x y 1.1", "Raíz", "Deriva ambas claves en 1.0.x y solo AppSKey en 1.1 con OptNeg=1"],
+  ["NwkKey", "1.1", "Raíz", "Con OptNeg=1 deriva las tres claves de sesión de red"],
+  ["NwkSKey", "1.0.x", "Sesión", "MIC de datos y cifrado de FRMPayload en puerto 0. FOpts en claro"],
   ["AppSKey", "1.0.x y 1.1", "Sesión", "Cifra el FRMPayload de aplicación"],
   ["FNwkSIntKey", "1.1", "Sesión", "Media parte del MIC de uplink (forwarding NS)"],
   ["SNwkSIntKey", "1.1", "Sesión", "Media parte del MIC de uplink y MIC de downlink"],
   ["NwkSEncKey", "1.1", "Sesión", "Cifra los comandos MAC"],
+  ["JSIntKey", "1.1", "Derivada", "MIC de Rejoin-Request tipo 1 y Join-Accept con OptNeg=1"],
+  ["JSEncKey", "1.1", "Derivada", "Cifra el Join-Accept tras rejoin"],
 ];
 export const T_TIMES = [
   ["RECEIVE_DELAY1", "1 s", "Apertura de RX1 tras el fin del uplink"],
   ["RECEIVE_DELAY2", "2 s", "Apertura de RX2 (siempre DELAY1 + 1 s)"],
   ["JOIN_ACCEPT_DELAY1", "5 s", "Primera ventana tras el Join-Request"],
   ["JOIN_ACCEPT_DELAY2", "6 s", "Segunda ventana tras el Join-Request"],
-  ["ADR_ACK_LIMIT", "64", "Uplinks sin downlink antes de activar ADRACKReq"],
-  ["ADR_ACK_DELAY", "32", "Uplinks adicionales antes de iniciar el backoff"],
-  ["ACK_TIMEOUT", "2 ± 1 s", "Espera antes de reintentar un downlink en clase B o C"],
+  ["ADR_ACK_LIMIT", "64 por defecto", "Uplinks sin downlink antes de activar ADRACKReq"],
+  ["ADR_ACK_DELAY", "32 por defecto", "Uplinks adicionales antes de iniciar el backoff"],
+  ["ACK_TIMEOUT", "2 ± 1 s", "Espera aleatoria tras RX2 antes de repetir un uplink confirmado sin ACK (RETRANSMIT_TIMEOUT en 1.0.4)"],
   ["Periodo de baliza", "128 s", "Intervalo entre balizas de clase B"],
 ];
 export const T_DOCS = [
