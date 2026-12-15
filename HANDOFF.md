@@ -4,7 +4,7 @@
 Pendiente de definir.
 
 ## Estado actual
-Auditoría publicada en `main`. La rama `prueba/simulacro-e-idioma` conserva el test en curso y está sin publicar.
+Auditoría y conservación del test en curso publicadas en `main`.
 
 ## Último agente activo
 Claude (2026-12-15).
@@ -29,4 +29,4 @@ Ninguno.
 - 2026-12-15: 81 pruebas, lint y build correctos; `npm audit` sin vulnerabilidades.
 
 ## Siguiente tarea
-Publicar la rama en `main` cuando el usuario lo autorice. Después, los pendientes de TASKS.md.
+Los pendientes de TASKS.md.
