@@ -4,7 +4,7 @@
 Pendiente de definir.
 
 ## Estado actual
-Ampliación de Relay terminada en la rama `prueba/relay`, pendiente de publicar.
+Ampliación de Relay publicada en `main`.
 
 ## Último agente activo
 Claude (2026-12-17).
@@ -33,4 +33,4 @@ Ninguno.
 - 2026-12-15: 81 pruebas, lint y build correctos; `npm audit` sin vulnerabilidades.
 
 ## Siguiente tarea
-Publicar `prueba/relay` en `main` cuando el usuario lo autorice.
+Los pendientes de TASKS.md.
