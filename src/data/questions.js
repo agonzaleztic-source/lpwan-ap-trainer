@@ -21,7 +21,7 @@ export const QUESTIONS = [
     exp: "El CR indica la corrección de errores hacia delante (FEC) tipo Hamming: 4/5 añade 1 bit de paridad por cada 4 de datos; 4/8 añade 4. Más redundancia mejora la robustez pero alarga el tiempo en aire." },
   { id: 7, dom: "phy", q: "Orden aproximado de sensibilidad del receptor para SF12/BW125 en un transceptor típico:",
     opts: ["−98 dBm", "−110 dBm", "−123 dBm", "−137 dBm"], a: 3, ref: "Semtech SX1276 §2.5.5",
-    exp: "SF7/125 kHz ronda −123 dBm y SF12/125 kHz llega a unos −137 dBm. Ese margen extra de ~14 dB es la ganancia de proceso que da a LoRa su alcance kilométrico." },
+    exp: "SF7/125 kHz ronda −123 dBm y SF12/125 kHz llega a unos −137 dBm (la hoja de datos del SX1276 da −136 dBm en 868 y 915 MHz). Ese margen extra de ~14 dB es la ganancia de proceso que da a LoRa su alcance kilométrico." },
   { id: 8, dom: "phy", q: "En la fórmula de tiempo en aire de datos LoRaWAN (LoRa SF7–SF12), ¿cuánto dura el preámbulo incluida la sincronización?",
     opts: ["8 símbolos exactos", "16 símbolos", "12,25 símbolos (8 + 4,25)", "6 símbolos"], a: 2, ref: "RP002 §4.1.1",
     exp: "A los 8 símbolos programados se suman 2 de sincronización y 2,25 del delimitador de inicio. Las balizas tienen otra configuración." },
