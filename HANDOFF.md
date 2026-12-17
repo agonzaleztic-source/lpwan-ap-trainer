@@ -10,6 +10,7 @@ Ampliación de Relay publicada en `main`.
 Claude (2026-12-17).
 
 ## Cambios realizados
+- 2026-12-17: `npm audit fix`. Solo cambia `package-lock.json`: vite 8.3.6 → 8.4.4, semver 6.3.1 → 6.3.2 y sus dependencias. El despliegue se detiene si `npm audit` encuentra avisos moderados o superiores.
 - 2026-12-17: lección `ops4` sobre Relay, preguntas 202-211, 3 comprobaciones y 6 tarjetas (ES y EN). Corregidos dos datos previos: el relé suele ir a batería y el puerto 226 está asignado a Relay. La tabla del examen añade el aprobado, el segundo intento y el test de práctica.
 - 2026-12-15: `src/lib/attempt.js` guarda el test en curso en sessionStorage (ids y semillas, no textos). Botón para abandonarlo.
 - 2026-12-15: auditoría completa. Contenido corregido en `src/data/**` (ES y EN), progreso protegido en `src/lib/store.js`, simulacro y calculadoras en `src/App.jsx`, y service worker aislado por prefijo.
