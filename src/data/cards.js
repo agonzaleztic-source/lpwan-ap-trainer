@@ -68,4 +68,11 @@ export const CARDS = [
   { dom: "ops", f: "FUOTA", b: "Clock Sync + Remote Multicast Setup + Fragmented Data Block Transport + Firmware Management." },
   { dom: "ops", f: "Geolocalización TDoA", b: "Requiere marcas de tiempo precisas y sincronizadas entre gateways, por ejemplo mediante GNSS." },
   { dom: "ops", f: "Zona de Fresnel", b: "Despejarla importa más que subir la ganancia de antena en enlaces largos." },
+
+  { dom: "arq", f: "Relay (TS011)", b: "Dispositivo final, a menudo a batería, que reenvía tramas entre un nodo sin cobertura y la red. Debe certificarse como clase A." },
+  { dom: "arq", f: "Trama WOR", b: "Wake On Radio. La envía el nodo con un preámbulo de hasta 1 s para despertar al relé y anunciar frecuencia y data rate." },
+  { dom: "cls", f: "Ventana RXR", b: "Ventana del nodo para downlinks reenviados por un relé. Tras un intercambio WOR, se abre a los 18 s del uplink si no llegó nada válido en RX1 ni RX2." },
+  { dom: "mac", f: "FPort 226", b: "LA_FPORT_RELAY. Tráfico reenviado entre relé y Network Server, protegido con las claves de red del relé." },
+  { dom: "sec", f: "RootWorSKey", b: "Clave del enlace entre nodo y relé. De ella salen WorSIntKey (MIC) y WorSEncKey (cifrado). La red la entrega al relé." },
+  { dom: "cmd", f: "NotifyNewEndDeviceReq", b: "Aviso del relé al servidor: hay un nodo cuyo WOR no puede verificar. Incluye DevAddr y nivel de señal." },
 ];

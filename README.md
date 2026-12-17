@@ -1,8 +1,8 @@
 # LPWAN AP Trainer
 
-Curso y entrenador para el examen de certificación LoRaWAN Accredited Professional. Incluye 24
-lecciones de teoría explicada, 273 preguntas con corrección razonada (201 en el banco de tests y
-72 de comprobación al final de las lecciones), 61 tarjetas de repaso espaciado, simulacro
+Curso y entrenador para el examen de certificación LoRaWAN Accredited Professional. Incluye 25
+lecciones de teoría explicada, 286 preguntas con corrección razonada (211 en el banco de tests y
+75 de comprobación al final de las lecciones), 67 tarjetas de repaso espaciado, simulacro
 cronometrado y calculadoras de radio (tiempo en aire, ciclo de trabajo y presupuesto de enlace).
 
 El temario cubre los ocho dominios del examen en unas tres horas y media de estudio, pensado
@@ -18,8 +18,8 @@ examen de certificación que cubre el temario.
 
 **App publicada:** https://agonzaleztic-source.github.io/lpwan-ap-trainer/
 
-> **English:** the whole app is available in English: the interface, the 24 theory lessons, the
-> 201-question quiz bank, the 72 lesson checks, the flashcards and the reference tables. Use the
+> **English:** the whole app is available in English: the interface, the 25 theory lessons, the
+> 211-question quiz bank, the 75 lesson checks, the flashcards and the reference tables. Use the
 > **ES / EN** switch in the navigation bar; the choice is remembered on the device. The exam
 > itself is in English, so the mock exam can be taken in the exam's language.
 
@@ -37,7 +37,7 @@ examen de certificación que cubre el temario.
   todo el estado y otro lo restaura en cualquier dispositivo, validado con el mismo saneado
   que protege lo que vuelve de `localStorage`.
 - **Se estudia en español o en inglés.** El selector ES / EN de la barra de navegación cambia
-  la interfaz, las 24 lecciones, el banco de tests, las comprobaciones, las tarjetas y las tablas
+  la interfaz, las 25 lecciones, el banco de tests, las comprobaciones, las tarjetas y las tablas
   de referencia. El examen real es en inglés, así que el simulacro se puede hacer en el idioma
   del examen. El inglés se descarga en un chunk aparte, solo si lo eliges.
 
@@ -109,7 +109,7 @@ Sobre el modelo de amenaza, las medidas y sus límites: [SECURITY.md](SECURITY.m
 │   │   └── en-pack.js          reúne el inglés; se importa de forma dinámica (chunk aparte)
 │   └── data
 │       ├── domains.js          los ocho dominios temáticos
-│       ├── lessons.js          las 24 lecciones de teoría
+│       ├── lessons.js          las 25 lecciones de teoría
 │       ├── questions.js        banco de preguntas de los tests
 │       ├── cards.js            tarjetas de repaso
 │       ├── tables.js           tablas de referencia rápida
@@ -190,14 +190,12 @@ Guarda, comprueba en local con `npm run dev` y publica con un push a `main`.
 El material se ha elaborado a partir de la documentación pública de la especificación
 LoRaWAN. No procede del banco de preguntas oficial ni lo reproduce. La fuente definitiva
 para el examen son los documentos de la LoRa Alliance: TS001 (Link Layer), RP002 (Regional
-Parameters), TS002 (Backend Interfaces) y el resto de la Resource Library.
+Parameters), TS002 (Backend Interfaces), TS011 (Relay) y el resto de la Resource Library.
 
-Unas 232 de las 273 preguntas llevan además un campo `ref` (p. ej. `TS001 §4.4`, `RP002
-§2.4.3`) con la sección exacta de esas tres especificaciones que respalda la respuesta,
-verificado contra el texto de los PDF oficiales, no de memoria. Las ~41 restantes —
-electrónica de radio (fórmula de tiempo en aire, sensibilidad del receptor), buenas
-prácticas de despliegue o especificaciones fuera de esas tres (FUOTA, certificación,
-relay)— se quedan sin `ref` a propósito: citar una sección que no cubre el contenido sería
+260 de las 286 preguntas llevan además un campo `ref` (p. ej. `TS001 §4.4`, `TS011 §3.2`)
+con la fuente pública que respalda la respuesta: una sección de las especificaciones o de la
+documentación de Semtech, verificada contra el texto de los PDF y no de memoria. Las 26
+restantes se quedan sin `ref` a propósito: citar una sección que no cubre el contenido sería
 peor que no citar nada.
 
 ## Desplegar tu propia copia

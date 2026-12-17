@@ -164,7 +164,7 @@ export const LESSON_BODIES_EN_2 = {
         ["0", "The FRMPayload contains MAC commands only, encrypted with the network key"],
         ["1-223", "Application data, encrypted with the AppSKey"],
         ["224", "LoRaWAN certification test protocol"],
-        ["225-255", "Reserved for future extensions"],
+        ["225-255", "Reserved for uses defined by the LoRa Alliance, such as 226 for Relay"],
       ],
     },
     { t: "p", x: "A pure ACK can omit FRMPayload and FPort. The minimum frame totals 12 B from MHDR (1), FHDR (7) and MIC (4)." },

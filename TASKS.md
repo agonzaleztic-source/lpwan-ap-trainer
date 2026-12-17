@@ -1,7 +1,6 @@
 # Tareas del proyecto
 
 ## Pendientes
-- [ ] Confirmar con LoRa Alliance los datos del examen (100 preguntas, 90 minutos, 80 %).
 - [ ] Analizar requisitos.
 - [ ] Diseñar arquitectura.
 - [ ] Implementar funcionalidades.
@@ -12,6 +11,8 @@
 ## En progreso
 
 ## Completadas
+- [x] Ampliar el temario con Relay (TS011-1.0.1): lección, 10 preguntas, 3 comprobaciones y 6 tarjetas en español e inglés (2026-12-17).
+- [x] Contrastar los datos del examen con la información de LoRa Alliance: 100 preguntas, 90 minutos, 80 % (2026-12-17).
 - [x] Conservar el test en curso al cambiar de sección, de idioma o recargar, y los controles contestados al cambiar de idioma (2026-12-15).
 - [x] Corregir el contenido técnico (82 preguntas, 32 controles, 25 tarjetas, lecciones y tablas) en español e inglés (2026-12-15).
 - [x] Proteger el progreso: importación estricta, copia de datos ilegibles y sincronización entre pestañas (2026-12-15).

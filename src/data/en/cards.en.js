@@ -63,4 +63,10 @@ export const CARDS_EN = {
   "FUOTA": { f: "FUOTA", b: "Clock Sync + Remote Multicast Setup + Fragmented Data Block Transport + Firmware Management." },
   "Geolocalización TDoA": { f: "TDoA geolocation", b: "Requires precise timestamps synchronized across gateways, for example via GNSS." },
   "Zona de Fresnel": { f: "Fresnel zone", b: "Clearing it matters more than increasing antenna gain on long links." },
+  "Relay (TS011)": { f: "Relay (TS011)", b: "End-device, often battery-powered, that forwards frames between an end-device without coverage and the network. It must be certified as Class A." },
+  "Trama WOR": { f: "WOR frame", b: "Wake On Radio. Sent by the end-device with a preamble of up to 1 s to wake the relay up and announce frequency and data rate." },
+  "Ventana RXR": { f: "RXR window", b: "End-device window for downlinks forwarded by a relay. After a WOR exchange, it opens 18 s after the uplink if nothing valid arrived in RX1 or RX2." },
+  "FPort 226": { f: "FPort 226", b: "LA_FPORT_RELAY. Forwarded traffic between relay and Network Server, protected with the relay's network keys." },
+  "RootWorSKey": { f: "RootWorSKey", b: "Key for the link between end-device and relay. WorSIntKey (MIC) and WorSEncKey (encryption) come from it. The network delivers it to the relay." },
+  "NotifyNewEndDeviceReq": { f: "NotifyNewEndDeviceReq", b: "Notice from relay to server: there is an end-device whose WOR it cannot verify. Includes DevAddr and signal level." },
 };

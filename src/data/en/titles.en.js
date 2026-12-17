@@ -24,4 +24,5 @@ export const TITLES_EN = {
   ops1: "Link budget and coverage",
   ops2: "Capacity: why networks saturate",
   ops3: "Life cycle: energy, FUOTA and certification",
+  ops4: "Relay: reaching where the gateway cannot",
 };

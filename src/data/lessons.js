@@ -147,7 +147,7 @@ export const LESSONS = [
     checks: [
       { q: "Una trama con FPort = 0 puede contener:", opts: ["Comandos MAC y datos de aplicación a la vez", "Solo datos de aplicación", "Únicamente comandos MAC cifrados con la clave de red", "El Join-Request"], a: 2, ref: "TS001 §4.3.2", exp: "FPort 0 dedica todo el FRMPayload a comandos MAC. Las dos vías de transporte, FOpts y FPort 0, son excluyentes." },
       { q: "¿Cuál es la longitud máxima del campo FOpts?", opts: ["8 bytes", "15 bytes", "16 bytes", "51 bytes"], a: 1, ref: "TS001 §4.3.1", exp: "FOptsLen ocupa 4 bits del FCtrl, de ahí el máximo de 15 bytes. Si no caben, los comandos deben ir en FPort 0." },
-      { q: "El puerto 224 se reserva para:", opts: ["Tráfico multicast", "Sincronización de reloj", "Comandos MAC largos", "El protocolo de pruebas de certificación"], a: 3, ref: "TS001 §4.3.2", exp: "Lo usa el banco de pruebas durante la certificación LoRaWAN Certified. Los puertos 225 a 255 quedan reservados a extensiones futuras." },
+      { q: "El puerto 224 se reserva para:", opts: ["Tráfico multicast", "Sincronización de reloj", "Comandos MAC largos", "El protocolo de pruebas de certificación"], a: 3, ref: "TS001 §4.3.2", exp: "Lo usa el banco de pruebas durante la certificación LoRaWAN Certified. Los puertos 225 a 255 quedan reservados a usos que define la LoRa Alliance, como el 226 de Relay." },
     ],
   },
 
@@ -235,6 +235,15 @@ export const LESSONS = [
       { q: "Cada minuto un sensor mide 10 ms a 1 mA, transmite 1 s a 40 mA y duerme a 1 µA. Sin otras cargas, ¿qué domina el consumo?", opts: ["El microcontrolador en reposo", "La memoria no volátil", "La lectura del sensor", "El tiempo de radio activa, sobre todo la emisión"], a: 3, exp: "La emisión consume 40 mA·s por minuto frente a 0,01 de medida y menos de 0,06 de reposo." },
       { q: "Durante una campaña FUOTA, la redundancia del transporte fragmentado sirve para:", opts: ["Cifrar el firmware", "Acelerar la descarga", "Permitir reconstruir el fichero aunque se pierdan fragmentos", "Verificar la firma del fabricante"], a: 2, exp: "Si falta un fragmento sin redundancia, la recuperación depende de si se puede solicitar o retransmitir lo que falta." },
       { q: "Un dispositivo con LoRaWAN Certified:", opts: ["Puede venderse en cualquier país sin más trámites", "Tiene garantizada una cobertura mínima", "Ha demostrado cumplir el protocolo y los parámetros regionales, pero necesita además certificación regulatoria", "Está exento del marcado CE"], a: 2, exp: "Son dos procesos independientes: uno acredita interoperabilidad y el otro legalidad de emisión bajo RED o FCC." },
+    ],
+  },
+  {
+    id: "ops4", dom: "ops", mins: 10,
+    title: "Relay: llegar donde no llega el gateway",
+    checks: [
+      { q: "¿Puede un relé leer los datos de aplicación del nodo al que atiende?", opts: ["Sí, porque descifra el uplink antes de reenviarlo", "Sí, pero solo si el nodo usa ABP", "No: encapsula la trama original completa y no tiene la AppSKey", "No, porque solo reenvía los metadatos de radio"], a: 2, ref: "TS011 §8.1", exp: "El relé mete el PHYPayload original, con su cifrado y su MIC, dentro de su propio uplink, junto a metadatos como RSSI, SNR, frecuencia y data rate. Del nodo solo conoce las claves del enlace WOR." },
+      { q: "Un nodo envía un WOR y no recibe WOR ACK. ¿Puede transmitir su uplink de todos modos?", opts: ["Sí, y conviene que lo haga de vez en cuando: podría oírlo el relé o un gateway", "No, el uplink está prohibido sin WOR ACK", "Solo si antes repite la unión OTAA", "Solo cuando el Network Server lo autorice en RX1"], a: 0, ref: "TS011 §3.4", exp: "El uplink es una trama LoRaWAN normal. Lo recomendado por defecto es enviarlo, como tarde, tras cada 8 intentos de WOR sin respuesta (RP002). La red puede cambiarlo con el campo BackOff. Hacerlo también da resistencia frente a interferencias intencionadas en el canal WOR." },
+      { q: "¿Como qué tipo de dispositivo debe certificarse obligatoriamente un relé?", opts: ["Como gateway", "Como Network Server", "Como dispositivo final de clase C", "Como dispositivo final de clase A"], a: 3, ref: "TS011 §11.1", exp: "El relé es un dispositivo final más, con su propia sesión LoRaWAN. La clase A es obligatoria. Las clases B y C son opcionales." },
     ],
   },
 ];

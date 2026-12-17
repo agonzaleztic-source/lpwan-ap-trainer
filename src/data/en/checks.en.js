@@ -479,7 +479,7 @@ export const CHECKS_EN = {
         "Long MAC commands",
         "The certification test protocol",
       ],
-      exp: "It is used by the test bench during LoRaWAN Certified certification. Ports 225 to 255 are reserved for future extensions.",
+      exp: "It is used by the test bench during LoRaWAN Certified certification. Ports 225 to 255 are reserved for uses defined by the LoRa Alliance, such as 226 for Relay.",
     },
   ],
   cmd1: [
@@ -768,6 +768,38 @@ export const CHECKS_EN = {
         "Is exempt from CE marking",
       ],
       exp: "They are two independent processes: one attests interoperability and the other the legality of emission under RED or FCC.",
+    },
+  ],
+  ops4: [
+    {
+      q: "Can a relay read the application data of the end-device it serves?",
+      opts: [
+        "Yes, because it decrypts the uplink before forwarding it",
+        "Yes, but only if the end-device uses ABP",
+        "No: it encapsulates the complete original frame and does not hold the AppSKey",
+        "No, because it only forwards the radio metadata",
+      ],
+      exp: "The relay places the original PHYPayload, with its encryption and MIC, inside its own uplink together with metadata such as RSSI, SNR, frequency and data rate. Of the end-device's keys, it only knows those of the WOR link.",
+    },
+    {
+      q: "An end-device sends a WOR and receives no WOR ACK. Can it transmit its uplink anyway?",
+      opts: [
+        "Yes, and it should do so from time to time: the relay or a gateway might hear it",
+        "No, the uplink is forbidden without a WOR ACK",
+        "Only if it repeats the OTAA join first",
+        "Only when the Network Server authorizes it in RX1",
+      ],
+      exp: "The uplink is a normal LoRaWAN frame. The default recommendation is to send it at the latest after every 8 unanswered WOR attempts (RP002). The network can change this with the BackOff field. Doing so also adds resilience against intentional jamming of the WOR channel.",
+    },
+    {
+      q: "As which type of device must a relay be certified?",
+      opts: [
+        "As a gateway",
+        "As a Network Server",
+        "As a Class C end-device",
+        "As a Class A end-device",
+      ],
+      exp: "A relay is just another end-device with its own LoRaWAN session. Class A is mandatory. Classes B and C are optional.",
     },
   ],
 };
